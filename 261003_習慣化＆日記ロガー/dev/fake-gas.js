@@ -21,6 +21,20 @@ function createGas() {
   class Range {
     constructor(sheet, row, col, nr, nc) { Object.assign(this, { sheet, row, col, nr, nc }); }
     setNumberFormat() { return this; }
+    getValues() {
+      const out = [];
+      for (let i = 0; i < this.nr; i++) {
+        const rr = this.row - 1 + i;
+        const src = this.sheet.rows[rr] || [];
+        const row = [];
+        for (let j = 0; j < this.nc; j++) {
+          const val = src[this.col - 1 + j];
+          row.push(val === undefined ? '' : val);
+        }
+        out.push(row);
+      }
+      return out;
+    }
     setValues(v) {
       if (v.length !== this.nr || v.some(r => r.length !== this.nc)) throw new Error('setValues: size mismatch');
       v.forEach((r, i) => r.forEach((val, j) => {

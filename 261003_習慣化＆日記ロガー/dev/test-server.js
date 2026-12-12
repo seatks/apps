@@ -28,10 +28,10 @@ test('日付の計算', () => {
   assert.ok(!G.isYmd_('2026/02/01'));
 });
 
-test('CSV の形式（BOM・引用符・改行）', () => {
-  const csv = G.buildCsv_([{ date: '2026-10-03', name: '読書', done: true, comment: '「a"b」\n2行目' }]);
+test('CSV の形式（BOM・引用符・改行・数値・単位）', () => {
+  const csv = G.buildCsv_([{ date: '2026-10-03', name: '読書', done: true, comment: '「a"b」\n2行目', value: '30', unit: 'ページ' }]);
   assert.strictEqual(csv,
-    '﻿"日付","曜日","項目名","実施","コメント"\r\n"2026-10-03","土","読書","1","「a""b」\n2行目"\r\n');
+    '﻿"日付","曜日","項目名","実施","コメント","数値","単位"\r\n"2026-10-03","土","読書","1","「a""b」\n2行目","30","ページ"\r\n');
 });
 
 test('setup：フォルダ・スプレッドシート・デフォルト13項目・トリガー', () => {
@@ -66,17 +66,21 @@ test('setup：フォルダ・スプレッドシート・デフォルト13項目�
   assert.strictEqual(G.getAppData().items.length, 13);
 });
 
-test('当日の保存・上書き・数式になる文字の扱い', () => {
-  G.saveEntry('2026-10-01', 'i1', true, '過去問 20問');
-  G.saveEntry('2026-10-01', 'i1', true, '過去問 30問'); // 追記・修正
-  G.saveEntry('2026-10-01', 'i5', false, '=SUM(1) は数式にしない');
+test('当日の保存・上書き・数値正規化・数式になる文字の扱い', () => {
+  G.updateItemUnit('i1', '点');
+  G.updateItemUnit('i13', '問');
+  G.saveEntry('2026-10-01', 'i1', true, '過去問 20問', '４'); // 全角数字も半角に正規化
+  G.saveEntry('2026-10-01', 'i1', true, '過去問 30問', '４．５'); // 追記・修正（小数可）
+  G.saveEntry('2026-10-01', 'i5', false, '=SUM(1) は数式にしない', '');
   G.saveEntry('2026-10-01', 'i2', true, '');
+  assert.throws(() => G.saveEntry('2026-10-01', 'i1', true, '', 'abc'), /半角数字/);
   const d = G.getAppData();
   const t = d.days[0];
   assert.strictEqual(t.done, 2);
   assert.strictEqual(t.total, 13);
-  assert.deepStrictEqual(t.cells.i1, [1, '過去問 30問']);
-  assert.deepStrictEqual(t.cells.i5, [0, '=SUM(1) は数式にしない']);
+  assert.deepStrictEqual(t.cells.i1, [1, '過去問 30問', '4.5', '点']);
+  assert.deepStrictEqual(t.cells.i5, [0, '=SUM(1) は数式にしない', '', '']);
+  assert.strictEqual(d.items.find(i => i.id === 'i1').unit, '点');
   assert.strictEqual(g.spreadsheets[g.props.SS_ID].getSheetByName('records').rows.length, 4); // 見出し＋3行
 });
 
@@ -84,10 +88,14 @@ test('日付が違う保存は拒否（DATE_CHANGED）', () => {
   assert.throws(() => G.saveEntry('2026-09-30', 'i1', true, ''), /DATE_CHANGED/);
 });
 
-test('名称変更：今日の記録の項目名も変わる', () => {
-  const d = G.renameItem('i2', '雑感メモ');
+test('名称・単位変更：今日の記録にも反映される', () => {
+  let d = G.renameItem('i2', '雑感メモ');
   assert.strictEqual(d.items.find(i => i.id === 'i2').name, '雑感メモ');
   assert.throws(() => G.renameItem('i3', '読書（紙面）'), /同じ名前/);
+  d = G.updateItemUnit('i1', 'pt');
+  assert.strictEqual(d.items.find(i => i.id === 'i1').unit, 'pt');
+  assert.deepStrictEqual(d.days[0].cells.i1, [1, '過去問 30問', '4.5', 'pt']);
+  assert.throws(() => G.updateItemUnit('i1', '12345678901'), /10文字以内/);
 });
 
 test('0時台の自動処理で前日を確定（未入力の項目は 0 で行を作る）', () => {
@@ -107,12 +115,13 @@ test('0時台の自動処理で前日を確定（未入力の項目は 0 で行�
 });
 
 test('項目の追加・終了・並べ替え', () => {
-  let d = G.addItem('ジム');
+  let d = G.addItem('ジム', '分');
   const gym = d.items.find(i => i.name === 'ジム');
   assert.strictEqual(gym.start, '2026-10-02');
-  d = G.endItem('i4'); // 日記（食生活）：今日まで有効
-  assert.strictEqual(d.items.find(i => i.id === 'i4').end, '2026-10-02');
-  assert.strictEqual(d.days[d.days.length - 1].total, 14);
+  assert.strictEqual(gym.unit, '分');
+  d = G.endItem('i4'); // 日記（食生活）：今日からすぐ外れる（昨日 10/1 まで有効）
+  assert.strictEqual(d.items.find(i => i.id === 'i4').end, '2026-10-01');
+  assert.strictEqual(d.days[d.days.length - 1].total, 13);
   d = G.moveItem(gym.id, -1);
   const order = d.items.filter(i => !i.end).sort((a, b) => a.order - b.order).map(i => i.name);
   assert.deepStrictEqual(order, [
@@ -134,9 +143,9 @@ test('項目の追加・終了・並べ替え', () => {
   d = G.addItem('一時');
   const tmp = d.items.find(i => i.name === '一時');
   d = G.endItem(tmp.id);
-  assert.strictEqual(d.days[d.days.length - 1].total, 14);
-  G.saveEntry('2026-10-02', gym.id, true, 'ベンチ');
-  G.saveEntry('2026-10-02', 'i4', true, '最後の食生活メモ');
+  assert.strictEqual(d.days[d.days.length - 1].total, 13);
+  G.saveEntry('2026-10-02', gym.id, true, 'ベンチ', '45');
+  assert.throws(() => G.saveEntry('2026-10-02', 'i4', true, '終了後は不可'), /入力対象ではありません/);
   assert.throws(() => G.saveEntry('2026-10-02', tmp.id, true, ''), /入力対象ではありません/);
 });
 
@@ -146,35 +155,66 @@ test('自動処理が止まっていても、開いたときに未確定の日�
   assert.deepStrictEqual(d.days.map(x => x.date),
     ['2026-10-01', '2026-10-02', '2026-10-03', '2026-10-04', '2026-10-05', '2026-10-06']);
   const d3 = d.days.find(x => x.date === '2026-10-03');
-  assert.strictEqual(d3.total, 13); // 日記（食生活）は終了、ジムを追加
+  assert.strictEqual(d3.total, 13);
   assert.strictEqual(d3.done, 0);
   const d2 = d.days.find(x => x.date === '2026-10-02');
-  assert.strictEqual(d2.done, 2);
-  assert.strictEqual(d2.total, 14);
+  assert.strictEqual(d2.done, 1);
+  assert.strictEqual(d2.total, 13); // 日記（食生活）は 10/2 から外れ、ジムを追加
 
   const csv = csvOf('習慣化ログ_2026-09-28_2026-10-04.csv');
   const lines = csv.slice(1).trim().split('\r\n');
-  assert.strictEqual(lines.length, 1 + 13 + 14 + 13 + 13); // 見出し＋10/1〜10/4
-  assert.ok(lines[1].startsWith('"2026-10-01","木","日記（充実度：5良い⇔1悪い）","1","過去問 30問"'));
-  assert.ok(lines.includes('"2026-10-01","木","雑感メモ","1",""')); // その日の名称
-  assert.ok(lines.includes('"2026-10-02","金","日記（食生活）","1","最後の食生活メモ"'));
-  assert.ok(!lines.some(l => l.startsWith('"2026-10-03"') && l.includes('日記（食生活）')));
+  assert.strictEqual(lines.length, 1 + 13 + 13 + 13 + 13); // 見出し＋10/1〜10/4
+  assert.ok(lines[1].startsWith('"2026-10-01","木","日記（充実度：5良い⇔1悪い）","1","過去問 30問","4.5","pt"'));
+  assert.ok(lines.includes('"2026-10-01","木","雑感メモ","1","","",""')); // その日の名称
+  assert.ok(lines.includes('"2026-10-01","木","日記（食生活）","0","","",""')); // 昨日 10/1 の記録は残る
+  assert.ok(lines.includes('"2026-10-01","木","資格","0","","","問"')); // 数値未入力でも単位を出力
+  assert.ok(lines.includes('"2026-10-02","金","ジム","1","ベンチ","45","分"'));
+  assert.ok(!lines.some(l => l.startsWith('"2026-10-02"') && l.includes('日記（食生活）'))); // 終了日 10/2 からは出ない
   assert.strictEqual(g.props.LAST_EXPORTED_WEEK_END, '2026-10-04');
   // 同じ週を二重に出力しない
   G.dailyJob();
   assert.strictEqual(g.folders[0].files.filter(f => f.name.startsWith('習慣化ログ_2026-09-28')).length, 1);
 });
 
-test('名称変更後も、過去日の CSV はその日の名称のまま', () => {
+test('名称・単位変更後も、過去日の CSV はその日の名称・単位のまま', () => {
   G.renameItem('i1', '充実度');
+  G.updateItemUnit('i1', '点');
   const res = G.exportRange('2026-09-01', '2026-12-31'); // 記録期間に丸める
   assert.ok(/^習慣化ログ_手動_2026-10-01_2026-10-06_出力2026-10-06-0730\.csv$/.test(res.name), res.name);
   const lines = csvOf(res.name).slice(1).trim().split('\r\n');
-  assert.ok(lines.includes('"2026-10-01","木","日記（充実度：5良い⇔1悪い）","1","過去問 30問"'));
-  assert.ok(lines.includes('"2026-10-06","火","充実度","0",""')); // 当日は入力中の内容
+  assert.ok(lines.includes('"2026-10-01","木","日記（充実度：5良い⇔1悪い）","1","過去問 30問","4.5","pt"'));
+  assert.ok(lines.includes('"2026-10-06","火","充実度","0","","","点"')); // 当日は未入力でも現在の単位を出力
   assert.strictEqual(res.rows, lines.length - 1);
   assert.throws(() => G.exportRange('2026-10-05', '2026-10-01'), /開始日/);
   assert.throws(() => G.exportRange('2026-01-01', '2026-02-01'), /記録がありません/);
+});
+
+test('旧スプレッドシート（unit/value列なし）から見出し自動補完して読み書きできる', () => {
+  const gOld = createGas();
+  const GO = gOld.ctx;
+  gOld.setNow('2026-10-01 09:00');
+  GO.setup();
+  const ss = gOld.spreadsheets[gOld.props.SS_ID];
+  // 旧バージョンの列構成（items 5列、records 6列）に書き戻して移行を模擬
+  const itemsSh = ss.getSheetByName('items');
+  itemsSh.rows = itemsSh.rows.map(r => r.slice(0, 5));
+  const recSh = ss.getSheetByName('records');
+  recSh.rows = [
+    ['date', 'itemId', 'itemName', 'done', 'comment', 'updatedAt'],
+    ['2026-10-01', 'i1', '日記（充実度：5良い⇔1悪い）', '1', '旧データ', '2026-10-01 08:00:00'],
+  ];
+  const d = GO.getAppData();
+  assert.deepStrictEqual(itemsSh.rows[0], ['id', 'name', 'order', 'start', 'end', 'unit']);
+  assert.deepStrictEqual(recSh.rows[0], ['date', 'itemId', 'itemName', 'done', 'comment', 'updatedAt', 'value', 'unit']);
+  assert.deepStrictEqual(d.days[0].cells.i1, [1, '旧データ', '', '']);
+  GO.updateItemUnit('i1', '点');
+  GO.saveEntry('2026-10-01', 'i1', true, '旧データ更新', '5');
+  assert.deepStrictEqual(GO.getAppData().days[0].cells.i1, [1, '旧データ更新', '5', '点']);
+  // 旧仕様で end === today になっていた項目を今日から非表示へ更新できる
+  itemsSh.rows[1][4] = '2026-10-01';
+  const dAfter = GO.endItem('i1');
+  assert.strictEqual(dAfter.items.find(i => i.id === 'i1').end, '2026-09-30');
+  assert.strictEqual(dAfter.days[0].total, 12);
 });
 
 test('週次出力は月曜0時台の自動処理で先週分を出す', () => {

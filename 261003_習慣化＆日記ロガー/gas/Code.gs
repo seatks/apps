@@ -25,6 +25,8 @@ const DEFAULT_ITEMS = [
   '資格',
 ];
 const MAX_NAME = 30;
+const MAX_UNIT = 10;
+const MAX_VALUE = 12;
 const MAX_COMMENT = 5000;
 
 function doGet() {
@@ -68,6 +70,7 @@ function setup() {
       sh.setFrozenRows(1);
     }
   });
+  ensureHeaders_(ss);
 
   if (!p.getProperty('START_DATE')) {
     p.setProperty('START_DATE', today);
@@ -77,7 +80,7 @@ function setup() {
   if (readItems_(ss).length === 0) {
     const start = p.getProperty('START_DATE');
     appendRows_(ss, 'items', DEFAULT_ITEMS.map((name, i) =>
-      ({ id: 'i' + (i + 1), name, order: i + 1, start, end: '' })));
+      ({ id: 'i' + (i + 1), name, order: i + 1, start, end: '', unit: '' })));
   }
 
   // 毎日 0時台に「前日の確定」と「週次出力」を行う
@@ -92,6 +95,7 @@ function setup() {
 function dailyJob() {
   withLock_(() => {
     const ss = openSs_();
+    ensureHeaders_(ss);
     finalizePending_(ss);
     exportPendingWeeks_(ss);
   });
@@ -102,6 +106,7 @@ function dailyJob() {
 function getAppData() {
   return withLock_(() => {
     const ss = openSs_();
+    ensureHeaders_(ss);
     finalizePending_(ss);
     // 自動処理が動かなかった週の出力を補う（失敗しても画面は開けるようにする）
     try {
@@ -122,7 +127,7 @@ function buildAppData_(ss) {
   const cells = {};
   readRecords_(ss).forEach(r => {
     if (!cells[r.date]) cells[r.date] = {};
-    cells[r.date][r.itemId] = [r.done ? 1 : 0, r.comment];
+    cells[r.date][r.itemId] = [r.done ? 1 : 0, r.comment, r.value, r.unit];
   });
 
   const days = dateRange_(p.getProperty('START_DATE'), today).map(date => {
@@ -137,7 +142,7 @@ function buildAppData_(ss) {
 
   return {
     today,
-    items: items.map(it => ({ id: it.id, name: it.name, order: it.order, start: it.start, end: it.end })),
+    items: items.map(it => ({ id: it.id, name: it.name, order: it.order, start: it.start, end: it.end, unit: it.unit })),
     days,
     folderUrl: p.getProperty('FOLDER_URL'),
     lastWeeklyExport: p.getProperty('LAST_WEEKLY_EXPORT') || '',
@@ -151,6 +156,26 @@ function cleanName_(name) {
   return s;
 }
 
+function cleanUnit_(unit) {
+  const s = String(unit === null || unit === undefined ? '' : unit).replace(/\s+/g, ' ').trim();
+  if (s.length > MAX_UNIT) throw new Error('単位は' + MAX_UNIT + '文字以内にしてください。');
+  return s;
+}
+
+function cleanValue_(val) {
+  if (val === null || val === undefined) return '';
+  const s = String(val)
+    .replace(/[０-９]/g, c => String.fromCharCode(c.charCodeAt(0) - 0xFEE0))
+    .replace(/[．。]/g, '.')
+    .replace(/[－ー−]/g, '-')
+    .trim();
+  if (s === '') return '';
+  if (s.length > MAX_VALUE || !/^-?\d+(?:\.\d+)?$/.test(s)) {
+    throw new Error('数値は半角数字（小数可・' + MAX_VALUE + '文字以内）で入力してください。');
+  }
+  return s;
+}
+
 function findItem_(items, id) {
   const it = items.filter(x => x.id === id)[0];
   if (!it) throw new Error('項目が見つかりません。');
@@ -158,18 +183,20 @@ function findItem_(items, id) {
 }
 
 // 当日の1項目分を保存する。日付が変わっていたら拒否する（確定済みの日は修正不可）
-function saveEntry(date, itemId, done, comment) {
+function saveEntry(date, itemId, done, comment, value) {
   const text = String(comment || '');
   if (text.length > MAX_COMMENT) throw new Error('コメントは' + MAX_COMMENT + '文字以内にしてください。');
+  const num = cleanValue_(value);
   return withLock_(() => {
     const today = todayStr_();
     if (date !== today) throw new Error('DATE_CHANGED');
     const ss = openSs_();
+    ensureHeaders_(ss);
     finalizePending_(ss);
     const it = findItem_(readItems_(ss), itemId);
     if (activeItemsOn_([it], today).length === 0) throw new Error('この項目は今日の入力対象ではありません。');
     const now = nowStr_();
-    const obj = { date, itemId, itemName: it.name, done: !!done, comment: text, updatedAt: now };
+    const obj = { date, itemId, itemName: it.name, done: !!done, comment: text, updatedAt: now, value: num, unit: it.unit };
     const rec = indexRecords_(readRecords_(ss))[recordKey_(date, itemId)];
     if (rec) updateRow_(ss, 'records', rec._row, obj);
     else appendRows_(ss, 'records', [obj]);
@@ -178,15 +205,17 @@ function saveEntry(date, itemId, done, comment) {
 }
 
 // 項目の追加：今日から入力対象になる
-function addItem(name) {
+function addItem(name, unit) {
   const n = cleanName_(name);
+  const u = cleanUnit_(unit);
   return withLock_(() => {
     const ss = openSs_();
+    ensureHeaders_(ss);
     const items = readItems_(ss);
     if (items.some(it => !it.end && it.name === n)) throw new Error('同じ名前の項目があります。');
     const order = items.reduce((m, it) => Math.max(m, it.order), 0) + 1;
     const id = 'i' + Utilities.getUuid().replace(/-/g, '').slice(0, 8);
-    appendRows_(ss, 'items', [{ id, name: n, order, start: todayStr_(), end: '' }]);
+    appendRows_(ss, 'items', [{ id, name: n, order, start: todayStr_(), end: '', unit: u }]);
     return buildAppData_(ss);
   });
 }
@@ -196,6 +225,7 @@ function renameItem(id, name) {
   const n = cleanName_(name);
   return withLock_(() => {
     const ss = openSs_();
+    ensureHeaders_(ss);
     const items = readItems_(ss);
     const it = findItem_(items, id);
     if (items.some(x => x.id !== id && !x.end && x.name === n)) throw new Error('同じ名前の項目があります。');
@@ -205,6 +235,24 @@ function renameItem(id, name) {
     readRecords_(ss)
       .filter(r => r.date === today && r.itemId === id)
       .forEach(r => { r.itemName = n; updateRow_(ss, 'records', r._row, r); });
+    return buildAppData_(ss);
+  });
+}
+
+// 単位変更：今日の記録の単位も更新する（確定済みの過去日は当時の単位のまま保持）
+function updateItemUnit(id, unit) {
+  const u = cleanUnit_(unit);
+  return withLock_(() => {
+    const ss = openSs_();
+    ensureHeaders_(ss);
+    const items = readItems_(ss);
+    const it = findItem_(items, id);
+    it.unit = u;
+    updateRow_(ss, 'items', it._row, it);
+    const today = todayStr_();
+    readRecords_(ss)
+      .filter(r => r.date === today && r.itemId === id)
+      .forEach(r => { r.unit = u; updateRow_(ss, 'records', r._row, r); });
     return buildAppData_(ss);
   });
 }
@@ -228,17 +276,18 @@ function moveItem(id, dir) {
   });
 }
 
-// 終了：今日までは入力対象のまま、明日から入力欄と達成率の分母から外れる。過去の記録は残る
-// 今日追加したばかりの項目は、今日の入力対象からもすぐ外す
+// 終了：今日から入力欄と達成率の分母から外れる。昨日までの記録は残る
+// （旧仕様で end === today になっている項目に対して再度呼んだ場合も昨日へ更新する）
 function endItem(id) {
   return withLock_(() => {
     const ss = openSs_();
+    ensureHeaders_(ss);
     const items = readItems_(ss);
     const it = findItem_(items, id);
-    if (it.end) return buildAppData_(ss);
-    if (items.filter(x => !x.end).length <= 1) throw new Error('項目を1つ以上残してください。');
     const today = todayStr_();
-    it.end = it.start === today ? addDays_(today, -1) : today;
+    if (it.end && it.end < today) return buildAppData_(ss);
+    if (!it.end && items.filter(x => !x.end).length <= 1) throw new Error('項目を1つ以上残してください。');
+    it.end = addDays_(today, -1);
     updateRow_(ss, 'items', it._row, it);
     return buildAppData_(ss);
   });
@@ -246,16 +295,29 @@ function endItem(id) {
 
 
 // ==== 2. 記録用スプレッドシートの読み書き ====
-//   items   : 項目（id, 名称, 表示順, 開始日, 終了日）
-//   records : 日×項目の記録（日付, 項目id, その日の項目名, 実施 1/0, コメント, 更新日時）
+//   items   : 項目（id, 名称, 表示順, 開始日, 終了日, 単位）
+//   records : 日×項目の記録（日付, 項目id, その日の項目名, 実施 1/0, コメント, 更新日時, 数値, その日の単位）
 //   days    : 確定した日の集計（日付, 項目数, 実施数, 達成率, 確定日時）
 // セルはすべて書式「書式なしテキスト」で書き、読むときに型を戻す
 
 const SHEETS = {
-  items: ['id', 'name', 'order', 'start', 'end'],
-  records: ['date', 'itemId', 'itemName', 'done', 'comment', 'updatedAt'],
+  items: ['id', 'name', 'order', 'start', 'end', 'unit'],
+  records: ['date', 'itemId', 'itemName', 'done', 'comment', 'updatedAt', 'value', 'unit'],
   days: ['date', 'total', 'done', 'rate', 'finalizedAt'],
 };
+
+// 既存シートに見出し列が不足していれば末尾へ自動補完する（setup 再実行なしで移行可能にする）
+function ensureHeaders_(ss) {
+  Object.keys(SHEETS).forEach(name => {
+    const cols = SHEETS[name];
+    const sh = ss.getSheetByName(name);
+    if (!sh || sh.getLastRow() === 0) return;
+    const head = sh.getRange(1, 1, 1, cols.length).getValues()[0];
+    if (cols.some((c, i) => String(head[i] || '') !== c)) {
+      sh.getRange(1, 1, 1, cols.length).setNumberFormat('@').setValues([cols]);
+    }
+  });
+}
 
 function props_() {
   return PropertiesService.getScriptProperties();
@@ -312,7 +374,7 @@ function readTable_(ss, name) {
 
 function readItems_(ss) {
   return readTable_(ss, 'items').map(o => ({
-    _row: o._row, id: o.id, name: o.name, order: Number(o.order), start: o.start, end: o.end || '',
+    _row: o._row, id: o.id, name: o.name, order: Number(o.order), start: o.start, end: o.end || '', unit: o.unit || '',
   }));
 }
 
@@ -320,6 +382,7 @@ function readRecords_(ss) {
   return readTable_(ss, 'records').map(o => ({
     _row: o._row, date: o.date, itemId: o.itemId, itemName: o.itemName,
     done: o.done === '1' || o.done === 'true', comment: o.comment, updatedAt: o.updatedAt,
+    value: o.value || '', unit: o.unit || '',
   }));
 }
 
@@ -384,7 +447,7 @@ function finalizePending_(ss) {
       if (rec) {
         if (rec.done) done++;
       } else {
-        newRecords.push({ date, itemId: it.id, itemName: it.name, done: false, comment: '', updatedAt: now });
+        newRecords.push({ date, itemId: it.id, itemName: it.name, done: false, comment: '', updatedAt: now, value: '', unit: it.unit });
       }
     });
     const total = active.length;
@@ -398,7 +461,7 @@ function finalizePending_(ss) {
 
 // ==== 3. Google Drive の「習慣化ログ」フォルダへの CSV 出力 ====
 
-// from〜to の各日・各項目の行（項目名はその日の名称）
+// from〜to の各日・各項目の行（項目名・単位はその日の内容）
 function collectCsvRows_(ss, from, to) {
   const items = readItems_(ss);
   const idx = indexRecords_(readRecords_(ss));
@@ -411,6 +474,8 @@ function collectCsvRows_(ss, from, to) {
         name: rec ? rec.itemName : it.name,
         done: rec ? rec.done : false,
         comment: rec ? rec.comment : '',
+        value: rec ? rec.value : '',
+        unit: rec ? rec.unit : it.unit,
       });
     });
   });
@@ -459,6 +524,7 @@ function exportRange(from, to) {
   if (f > t) throw new Error('指定した期間に記録がありません（記録開始日：' + start + '）。');
   return withLock_(() => {
     const ss = openSs_();
+    ensureHeaders_(ss);
     finalizePending_(ss);
     const rows = collectCsvRows_(ss, f, t);
     const stamp = Utilities.formatDate(new Date(), TZ, 'yyyy-MM-dd-HHmm');
@@ -523,11 +589,19 @@ function csvField_(v) {
   return '"' + String(v).replace(/"/g, '""') + '"';
 }
 
-// rows: [{date, name, done, comment}] → CSV文字列（Excelで文字化けしないようBOM付き、改行はCRLF）
+// rows: [{date, name, done, comment, value, unit}] → CSV文字列（Excelで文字化けしないようBOM付き、改行はCRLF）
 function buildCsv_(rows) {
-  const lines = [['日付', '曜日', '項目名', '実施', 'コメント'].map(csvField_).join(',')];
+  const lines = [['日付', '曜日', '項目名', '実施', 'コメント', '数値', '単位'].map(csvField_).join(',')];
   rows.forEach(r => {
-    lines.push([r.date, weekdayOf_(r.date), r.name, r.done ? 1 : 0, r.comment].map(csvField_).join(','));
+    lines.push([
+      r.date,
+      weekdayOf_(r.date),
+      r.name,
+      r.done ? 1 : 0,
+      r.comment,
+      r.value === undefined || r.value === null ? '' : r.value,
+      r.unit === undefined || r.unit === null ? '' : r.unit,
+    ].map(csvField_).join(','));
   });
   return '﻿' + lines.join('\r\n') + '\r\n';
 }
