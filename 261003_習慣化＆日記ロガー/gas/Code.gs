@@ -9,13 +9,27 @@
 
 const FOLDER_NAME = '習慣化ログ';
 const SS_NAME = '習慣化ログ_データ';
-const DEFAULT_ITEMS = ['資格', '通信スキルアップ', 'Udemy', '読書', '日記（振返り）'];
+const DEFAULT_ITEMS = [
+  '日記（充実度：5良い⇔1悪い）',
+  '日記（雑感）',
+  '日記（家庭）',
+  '日記（食生活）',
+  '組込みSW（通信・作る力のスキルアップ）',
+  '自分ctrl（聞く・寄添う）',
+  '自分ctrl（怒りを制御）',
+  '読書（audible）',
+  '読書（紙面）',
+  'ストレッチ',
+  '日記（酒）',
+  '日記（O禁・アドレナリンコントロール）',
+  '資格',
+];
 const MAX_NAME = 30;
 const MAX_COMMENT = 5000;
 
 function doGet() {
   return HtmlService.createHtmlOutputFromFile('index')
-    .setTitle('習慣化ログ')
+    .setTitle('ログ')
     .addMetaTag('viewport', 'width=device-width, initial-scale=1, viewport-fit=cover');
 }
 

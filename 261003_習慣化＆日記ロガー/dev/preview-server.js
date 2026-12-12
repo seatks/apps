@@ -16,11 +16,11 @@ const G = g.ctx;
 let seed = 7;
 const rnd = () => { seed = (seed * 16807) % 2147483647; return seed / 2147483647; };
 const COMMENTS = {
-  i1: ['過去問 午前20問', '午後 問3を復習', 'テキスト2章'],
-  i2: ['BGP の経路制御', 'OSPF の LSA を整理', 'ラボで VLAN 設定'],
-  i3: ['セクション4まで', 'Docker講座 30分'],
-  i4: ['「達人プログラマー」1章', '30ページ'],
-  i5: ['集中できた一日。明日は早起きする', '会議が多く疲れた\n夜は短めに勉強', '週の振り返り：資格の勉強時間が足りない'],
+  i1: ['4 集中できた一日', '3 まずまず', '5 予定通り進められた'],
+  i2: ['会議が多く疲れた\n夜は短めに勉強', '週の振り返り：ペース配分を見直す'],
+  i5: ['BGP の経路制御', 'OSPF の LSA を整理', 'ラボで VLAN 設定'],
+  i9: ['「達人プログラマー」1章', '30ページ'],
+  i13: ['過去問 午前20問', '午後 問3を復習', 'テキスト2章'],
 };
 const ymd = d => d.toISOString().slice(0, 10);
 const start = new Date(Date.UTC(2026, 7, 20)); // 2026-08-20
@@ -35,12 +35,13 @@ for (let d = new Date(start); ymd(d) < TODAY; d.setUTCDate(d.getUTCDate() + 1)) 
   G.getAppData().items.filter(it => it.start <= date && !it.end).forEach(it => {
     const done = rnd() < trend;
     const list = COMMENTS[it.id];
-    const comment = list && rnd() < (it.id === 'i5' ? 0.6 : 0.25) ? list[Math.floor(rnd() * list.length)] : '';
+    const comment = list && rnd() < (it.id === 'i2' ? 0.6 : 0.25) ? list[Math.floor(rnd() * list.length)] : '';
     if (done || comment) G.saveEntry(date, it.id, done, comment);
   });
 }
 g.setNow(TODAY + ' 21:30');
-G.saveEntry(TODAY, 'i1', true, '過去問 午前 R7秋 1〜20');
+G.saveEntry(TODAY, 'i1', true, '4 予定通り進められた');
+G.saveEntry(TODAY, 'i13', true, '過去問 午前 R7秋 1〜20');
 
 const mock = `<script>
 window.google = { script: { run: (function make(ok, ng) {

@@ -4,7 +4,7 @@
 <base target="_top">
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<title>習慣化ログ</title>
+<title>ログ</title>
 <style>
 :root {
   color-scheme: light;
@@ -162,6 +162,7 @@ table.grid { border-collapse: separate; border-spacing: 0; width: 100%; font-siz
 .more { margin-top: 8px; width: 100%; }
 
 /* 今日の入力 */
+#input { scroll-margin-top: calc(68px + env(safe-area-inset-top)); }
 .input-head { display: flex; align-items: baseline; justify-content: space-between; gap: 8px; margin-bottom: 6px; }
 .entry { border-top: 1px solid var(--line); padding: 10px 0; }
 .entry:first-child { border-top: 0; }
@@ -222,7 +223,7 @@ a { color: var(--accent); }
 </head>
 <body>
 <header class="bar">
-  <h1>習慣化ログ</h1>
+  <h1>ログ</h1>
   <div class="bar-actions">
     <button class="btn" id="btnToday" type="button">今日</button>
     <button class="btn" id="btnExport" type="button">出力</button>
@@ -232,6 +233,15 @@ a { color: var(--accent); }
 
 <main>
   <div class="message" id="message">読み込み中…</div>
+
+  <section class="card" id="input" hidden>
+    <div class="input-head">
+      <h2>今日の記録</h2>
+      <span class="muted" id="todayLabel"></span>
+    </div>
+    <div id="entries"></div>
+    <p class="hint">入力は自動で保存されます。23:59 で確定し、翌日は空欄から始まります。</p>
+  </section>
 
   <section class="card" id="dash" hidden>
     <div class="stats" id="stats"></div>
@@ -252,15 +262,6 @@ a { color: var(--accent); }
     <p class="hint">✓＝実施。黄色のセルはコメントあり（タップで表示）</p>
     <div class="table-wrap"><table class="grid" id="grid"></table></div>
     <button class="btn more" id="more" type="button">もっと見る</button>
-  </section>
-
-  <section class="card" id="input" hidden>
-    <div class="input-head">
-      <h2>今日の記録</h2>
-      <span class="muted" id="todayLabel"></span>
-    </div>
-    <div id="entries"></div>
-    <p class="hint">入力は自動で保存されます。23:59 で確定し、翌日は空欄から始まります。</p>
   </section>
 </main>
 
