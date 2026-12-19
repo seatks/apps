@@ -1,0 +1,2945 @@
+<!DOCTYPE html>
+<html lang="ja" data-theme="dark">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Dashboard</title>
+<style>
+:root {
+  color-scheme: light;
+  --bg: #f6f5f2;
+  --surface: #ffffff;
+  --surface-2: #efeee9;
+  --text: #1b1b1a;
+  --muted: #6b6a66;
+  --line: #e0ddd5;
+  --line-soft: #ebe9e3;
+  --accent: #2a78d6;
+  --accent-soft: #e6effb;
+  --danger: #c4332f;
+  --danger-soft: #fbe9e8;
+  --ok: #1d7d4f;
+  --warn: #b37400;
+  --warn-soft: #fff4d6;
+  --sat: #2a6fbf;
+  --sun: #c4332f;
+  --plan-line: #e07b22;
+  --shadow: 0 8px 28px rgba(0, 0, 0, 0.12);
+}
+:root[data-theme="dark"] {
+  color-scheme: dark;
+  --bg: #121211;
+  --surface: #1c1c1b;
+  --surface-2: #242422;
+  --text: #f2f2ee;
+  --muted: #a9a8a0;
+  --line: #34332f;
+  --line-soft: #292926;
+  --accent: #3987e5;
+  --accent-soft: #1d2d42;
+  --danger: #ef6a66;
+  --danger-soft: #3d1d1c;
+  --ok: #4cc28a;
+  --warn: #e3b52e;
+  --warn-soft: #3d3110;
+  --sat: #7fb0ec;
+  --sun: #ef7d79;
+  --plan-line: #f59e42;
+  --shadow: 0 10px 32px rgba(0, 0, 0, 0.45);
+}
+
+* { box-sizing: border-box; }
+html, body { margin: 0; padding: 0; }
+body {
+  background: var(--bg);
+  color: var(--text);
+  font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "Hiragino Sans", "Hiragino Kaku Gothic ProN", "Yu Gothic UI", "Noto Sans JP", sans-serif;
+  font-size: 14px;
+  line-height: 1.45;
+  padding-bottom: 36px;
+}
+button, input, select, textarea { font: inherit; color: inherit; }
+button { cursor: pointer; }
+[hidden] { display: none !important; }
+
+/* Header bar */
+.bar {
+  position: sticky;
+  top: 0;
+  z-index: 20;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 10px 20px;
+  background: color-mix(in srgb, var(--bg) 92%, transparent);
+  backdrop-filter: blur(8px);
+  -webkit-backdrop-filter: blur(8px);
+  border-bottom: 1px solid var(--line);
+}
+.bar-left {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  min-width: 0;
+  flex-wrap: wrap;
+}
+.bar h1 {
+  margin: 0;
+  font-size: 18px;
+  font-weight: 700;
+  letter-spacing: 0.01em;
+  white-space: nowrap;
+}
+.save-status {
+  font-size: 12px;
+  color: var(--muted);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+.save-status.saving { color: var(--accent); }
+.save-status.saved { color: var(--ok); }
+.bar-actions {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex: none;
+}
+.btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+  border: 1px solid var(--line);
+  background: var(--surface);
+  color: var(--text);
+  border-radius: 999px;
+  padding: 6px 13px;
+  font-size: 13px;
+  min-height: 34px;
+  white-space: nowrap;
+  transition: background-color 0.15s, border-color 0.15s;
+}
+.btn:hover:not(:disabled) { background: var(--surface-2); }
+.btn.primary {
+  background: var(--accent);
+  border-color: var(--accent);
+  color: #fff;
+  font-weight: 600;
+}
+.btn.primary:hover:not(:disabled) { filter: brightness(1.08); }
+.btn.danger {
+  color: var(--danger);
+  border-color: color-mix(in srgb, var(--danger) 45%, var(--line));
+}
+.btn.small {
+  padding: 3px 9px;
+  min-height: 26px;
+  font-size: 12px;
+  border-radius: 7px;
+}
+.btn.icon {
+  padding: 3px 7px;
+  min-height: 28px;
+  min-width: 28px;
+  border-radius: 7px;
+}
+.btn:disabled { opacity: 0.4; cursor: default; }
+
+/* Notice banner (for weekly auto-export) */
+.notice {
+  max-width: 1440px;
+  margin: 12px auto 0;
+  padding: 0 20px;
+}
+.notice-inner {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+  padding: 10px 14px;
+  border-radius: 12px;
+  background: var(--warn-soft);
+  border: 1px solid color-mix(in srgb, var(--warn) 45%, transparent);
+  font-size: 13px;
+}
+.notice-actions { display: flex; gap: 6px; flex-wrap: wrap; }
+
+/* Main layout */
+main {
+  max-width: 1440px;
+  margin: 0 auto;
+  padding: 14px 20px 24px;
+  display: grid;
+  gap: 14px;
+}
+
+/* Date picker section (matching screenshot format) */
+.date-section {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+.date-heading {
+  font-size: 15px;
+  font-weight: 700;
+  margin: 0;
+}
+.date-nav {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+.date-nav-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 34px;
+  height: 34px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: var(--surface);
+  color: var(--text);
+  font-size: 13px;
+  padding: 0;
+}
+.date-nav-btn:hover:not(:disabled) { background: var(--surface-2); }
+.date-nav-btn:disabled { opacity: 0.35; cursor: default; }
+.date-input-wrap {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+}
+.date-input {
+  height: 34px;
+  padding: 0 10px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: var(--surface);
+  color: var(--text);
+  font-size: 14px;
+  font-variant-numeric: tabular-nums;
+  cursor: pointer;
+}
+.date-input:focus {
+  outline: 2px solid var(--accent);
+  outline-offset: -1px;
+}
+.date-display {
+  margin-left: 6px;
+  font-size: 14px;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  color: var(--accent);
+}
+.date-display.sat { color: var(--sat); }
+.date-display.sun { color: var(--sun); }
+
+/* Cards */
+.card {
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  padding: 14px 16px;
+  min-width: 0;
+}
+.card-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin-bottom: 10px;
+  flex-wrap: wrap;
+}
+.card-head h2 {
+  margin: 0;
+  font-size: 15px;
+  font-weight: 700;
+}
+.muted { color: var(--muted); }
+.hint { font-size: 12px; color: var(--muted); margin: 0; }
+
+/* Middle 2-column grid */
+.workspace-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1.55fr) minmax(300px, 0.85fr);
+  gap: 14px;
+  align-items: start;
+}
+@media (max-width: 1060px) {
+  .workspace-grid {
+    grid-template-columns: 1fr;
+  }
+}
+
+/* Task table */
+.table-wrap {
+  overflow-x: auto;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+}
+table.task-table {
+  width: 100%;
+  border-collapse: collapse;
+  min-width: 680px;
+  table-layout: fixed;
+}
+.task-table thead th {
+  background: var(--surface-2);
+  color: var(--muted);
+  font-size: 12px;
+  font-weight: 600;
+  padding: 8px 6px;
+  border-bottom: 1px solid var(--line);
+  border-right: 1px solid var(--line-soft);
+  text-align: center;
+  white-space: nowrap;
+}
+.task-table thead th:last-child { border-right: 0; }
+.task-table tbody tr {
+  border-bottom: 1px solid var(--line-soft);
+  transition: background-color 0.12s;
+}
+.task-table tbody tr:last-child { border-bottom: 0; }
+.task-table tbody tr:hover { background: color-mix(in srgb, var(--surface-2) 55%, transparent); }
+.task-table tbody tr.flash {
+  background: var(--accent-soft);
+}
+.task-table td {
+  padding: 4px 4px;
+  border-right: 1px solid var(--line-soft);
+  vertical-align: middle;
+}
+.task-table td:last-child { border-right: 0; }
+
+.task-table col.c-no { width: 32px; }
+.task-table col.c-cat { width: 122px; }
+.task-table col.c-detail { width: auto; }
+.task-table col.c-pstart { width: 78px; }
+.task-table col.c-pdur { width: 68px; }
+.task-table col.c-astart { width: 112px; }
+.task-table col.c-aend { width: 112px; }
+.task-table col.c-adur { width: 74px; }
+.task-table col.c-del { width: 34px; }
+
+.row-no {
+  text-align: center;
+  color: var(--muted);
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+}
+.cell-input {
+  width: 100%;
+  min-width: 0;
+  height: 30px;
+  padding: 3px 6px;
+  border: 1px solid transparent;
+  border-radius: 6px;
+  background: transparent;
+  font-size: 13px;
+  font-variant-numeric: tabular-nums;
+}
+.cell-input:hover {
+  border-color: var(--line);
+  background: var(--bg);
+}
+.cell-input:focus {
+  outline: none;
+  border-color: var(--accent);
+  background: var(--bg);
+}
+.cat-cell-wrap {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
+.cat-dot {
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  flex: none;
+  border: 1px solid rgba(128, 128, 128, 0.35);
+  background: transparent;
+}
+.time-btn-cell {
+  display: flex;
+  align-items: center;
+  gap: 3px;
+}
+.time-btn-cell .cell-input {
+  text-align: center;
+  padding: 3px 2px;
+}
+.stamp-btn {
+  flex: none;
+  border: 1px solid var(--line);
+  background: var(--surface-2);
+  color: var(--text);
+  border-radius: 6px;
+  padding: 0 6px;
+  height: 26px;
+  font-size: 11px;
+  font-weight: 600;
+  white-space: nowrap;
+}
+.stamp-btn:hover {
+  border-color: var(--accent);
+  color: var(--accent);
+}
+.dur-display {
+  text-align: right;
+  padding: 0 6px;
+  font-size: 13px;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+.dur-display.warn {
+  color: var(--danger);
+  font-weight: 700;
+}
+.row-del-btn {
+  width: 26px;
+  height: 26px;
+  border: 0;
+  background: transparent;
+  color: var(--muted);
+  border-radius: 6px;
+  font-size: 15px;
+  line-height: 1;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+.row-del-btn:hover {
+  background: var(--danger-soft);
+  color: var(--danger);
+}
+.table-foot {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  margin-top: 10px;
+  flex-wrap: wrap;
+}
+.day-totals {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  font-size: 13px;
+  font-variant-numeric: tabular-nums;
+}
+.day-totals strong { font-size: 14px; }
+
+/* Timeline (8:00 - 20:00, 30 min slots) */
+.timeline-card {
+  display: flex;
+  flex-direction: column;
+}
+.timeline-scroll {
+  overflow-y: auto;
+  max-height: 620px;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  background: var(--bg);
+}
+.timeline-grid {
+  position: relative;
+  display: grid;
+  grid-template-columns: 52px minmax(0, 1fr);
+}
+.timeline-labels {
+  border-right: 1px solid var(--line);
+  background: var(--surface-2);
+}
+.timeline-label {
+  height: 24px;
+  padding-right: 7px;
+  display: flex;
+  align-items: flex-start;
+  justify-content: flex-end;
+  font-size: 11px;
+  color: var(--muted);
+  font-variant-numeric: tabular-nums;
+  line-height: 1;
+  padding-top: 3px;
+  border-bottom: 1px solid var(--line-soft);
+}
+.timeline-label.hour {
+  color: var(--text);
+  font-weight: 600;
+}
+.timeline-label.hour-end {
+  border-bottom-color: var(--line);
+}
+.timeline-body {
+  position: relative;
+  height: 576px; /* 24 slots * 24px */
+}
+.timeline-slot {
+  height: 24px;
+  border-bottom: 1px solid var(--line-soft);
+}
+.timeline-slot.hour-end {
+  border-bottom-color: var(--line);
+}
+.timeline-events {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+}
+.tl-block {
+  position: absolute;
+  border-radius: 6px;
+  padding: 0 6px;
+  font-size: 11.5px;
+  line-height: 1.2;
+  overflow: hidden;
+  border: 1px solid rgba(255, 255, 255, 0.25);
+  color: #fff;
+  cursor: grab;
+  pointer-events: auto;
+  user-select: none;
+  -webkit-user-select: none;
+  touch-action: none;
+  display: flex;
+  align-items: center;
+  text-shadow: 0 1px 2px rgba(0, 0, 0, 0.25);
+  transition: filter 0.12s, box-shadow 0.12s;
+}
+.tl-block:hover {
+  filter: brightness(1.08);
+  z-index: 5;
+}
+.tl-block.dragging {
+  cursor: grabbing;
+  opacity: 0.94;
+  z-index: 20;
+  box-shadow: var(--shadow);
+  transition: none;
+}
+.tl-block.compact {
+  overflow: visible;
+  padding: 0;
+  border-radius: 4px;
+  z-index: 4;
+}
+.tl-block.compact:hover {
+  z-index: 12;
+}
+.tl-block.compact.dragging {
+  z-index: 20;
+}
+.tl-resize-handle {
+  position: absolute;
+  left: 0;
+  right: 0;
+  height: 7px;
+  cursor: ns-resize;
+  z-index: 3;
+}
+.tl-block.compact .tl-resize-handle {
+  height: 4px;
+}
+.tl-resize-handle.top { top: 0; }
+.tl-resize-handle.bottom { bottom: 0; }
+.tl-resize-handle::after {
+  content: "";
+  position: absolute;
+  left: 50%;
+  transform: translateX(-50%);
+  width: 24px;
+  height: 2px;
+  border-radius: 2px;
+  background: rgba(255, 255, 255, 0.75);
+  opacity: 0;
+  transition: opacity 0.12s;
+}
+.tl-resize-handle.top::after { top: 2px; }
+.tl-resize-handle.bottom::after { bottom: 2px; }
+.tl-block:hover .tl-resize-handle::after,
+.tl-block.dragging .tl-resize-handle::after {
+  opacity: 1;
+}
+.tl-block-label {
+  font-weight: 600;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  font-variant-numeric: tabular-nums;
+  width: 100%;
+}
+.tl-block.compact .tl-block-label {
+  position: absolute;
+  left: 0;
+  top: calc(100% + 2px);
+  width: auto;
+  max-width: min(260px, 100%);
+  padding: 1px 6px;
+  border-radius: 4px;
+  background: var(--surface);
+  color: var(--text);
+  border: 1px solid var(--block-color, var(--line));
+  border-left: 3px solid var(--block-color, var(--accent));
+  box-shadow: 0 2px 6px rgba(0, 0, 0, 0.22);
+  font-size: 11px;
+  line-height: 1.3;
+  text-shadow: none;
+  pointer-events: none;
+  z-index: 9;
+}
+.tl-block.compact.label-above .tl-block-label {
+  top: auto;
+  bottom: calc(100% + 2px);
+}
+.tl-out-badge {
+  font-size: 10px;
+  font-weight: 700;
+  opacity: 0.95;
+}
+.tl-now-line {
+  position: absolute;
+  left: 0;
+  right: 0;
+  height: 2px;
+  background: var(--danger);
+  z-index: 6;
+  pointer-events: none;
+}
+.tl-now-line::before {
+  content: "";
+  position: absolute;
+  left: -4px;
+  top: -3px;
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--danger);
+}
+.timeline-empty-note {
+  margin-top: 8px;
+  font-size: 12px;
+  color: var(--muted);
+}
+
+/* Dashboard chart */
+.stats-row {
+  display: flex;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+.stat-pill {
+  background: var(--bg);
+  border: 1px solid var(--line-soft);
+  border-radius: 10px;
+  padding: 6px 12px;
+  font-size: 12px;
+  color: var(--muted);
+  display: inline-flex;
+  align-items: baseline;
+  gap: 6px;
+}
+.stat-pill strong {
+  color: var(--text);
+  font-size: 15px;
+  font-variant-numeric: tabular-nums;
+}
+.legend {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px 16px;
+  font-size: 12px;
+  color: var(--muted);
+  margin: 6px 0 10px;
+}
+.legend-item {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+.legend-swatch {
+  width: 11px;
+  height: 11px;
+  border-radius: 3px;
+  display: inline-block;
+}
+.legend-line {
+  width: 18px;
+  height: 3px;
+  border-radius: 2px;
+  display: inline-block;
+  position: relative;
+}
+.legend-line::after {
+  content: "";
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: inherit;
+  transform: translate(-50%, -50%);
+}
+.chart-wrap {
+  position: relative;
+  width: 100%;
+  height: 280px;
+}
+.chart-wrap svg {
+  width: 100%;
+  height: 100%;
+  display: block;
+  overflow: visible;
+}
+.chart-tooltip {
+  position: absolute;
+  pointer-events: none;
+  z-index: 15;
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  padding: 9px 12px;
+  font-size: 12px;
+  box-shadow: var(--shadow);
+  min-width: 165px;
+  max-width: 240px;
+  font-variant-numeric: tabular-nums;
+}
+.chart-tooltip-date {
+  font-weight: 700;
+  margin-bottom: 5px;
+  padding-bottom: 4px;
+  border-bottom: 1px solid var(--line-soft);
+}
+.chart-tooltip-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin: 2px 0;
+}
+.chart-tooltip-label {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+}
+.chart-tooltip-total {
+  margin-top: 5px;
+  padding-top: 4px;
+  border-top: 1px solid var(--line-soft);
+  font-weight: 700;
+}
+
+/* Modals */
+.modal-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 50;
+  background: rgba(0, 0, 0, 0.55);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 16px;
+}
+.modal {
+  width: min(640px, 100%);
+  max-height: 88vh;
+  display: flex;
+  flex-direction: column;
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: 16px;
+  box-shadow: var(--shadow);
+  overflow: hidden;
+}
+.modal-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 14px 18px;
+  border-bottom: 1px solid var(--line);
+}
+.modal-head h2 { margin: 0; font-size: 16px; }
+.modal-body {
+  padding: 16px 18px;
+  overflow-y: auto;
+  display: grid;
+  gap: 18px;
+}
+.modal-foot {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 8px;
+  padding: 12px 18px;
+  border-top: 1px solid var(--line);
+}
+.section-block {
+  display: grid;
+  gap: 10px;
+}
+.section-block h3 {
+  margin: 0;
+  font-size: 14px;
+  font-weight: 700;
+  padding-bottom: 6px;
+  border-bottom: 1px solid var(--line-soft);
+}
+.seg {
+  display: inline-flex;
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  padding: 2px;
+  background: var(--bg);
+}
+.seg button {
+  border: 0;
+  background: none;
+  border-radius: 999px;
+  padding: 5px 14px;
+  font-size: 13px;
+  color: var(--muted);
+}
+.seg button[aria-pressed="true"] {
+  background: var(--accent);
+  color: #fff;
+  font-weight: 600;
+}
+.field-row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+.field-label {
+  font-size: 13px;
+  color: var(--muted);
+  min-width: 84px;
+}
+.text-input {
+  height: 34px;
+  padding: 4px 10px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: var(--bg);
+  font-size: 13px;
+}
+.text-input:focus {
+  outline: 2px solid var(--accent);
+  outline-offset: -1px;
+}
+.cat-list {
+  display: grid;
+  gap: 6px;
+}
+.cat-item {
+  display: grid;
+  grid-template-columns: 36px minmax(0, 1fr) auto auto auto;
+  gap: 6px;
+  align-items: center;
+  padding: 6px 8px;
+  border: 1px solid var(--line-soft);
+  border-radius: 10px;
+  background: var(--bg);
+}
+.cat-item.inactive {
+  opacity: 0.6;
+}
+.color-picker {
+  width: 32px;
+  height: 28px;
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  padding: 1px;
+  background: var(--surface);
+  cursor: pointer;
+}
+.info-box {
+  background: var(--bg);
+  border: 1px solid var(--line-soft);
+  border-radius: 10px;
+  padding: 10px 12px;
+  font-size: 12.5px;
+  line-height: 1.55;
+}
+.info-box strong { color: var(--text); }
+.toast {
+  position: fixed;
+  bottom: 20px;
+  right: 20px;
+  z-index: 80;
+  padding: 10px 16px;
+  border-radius: 10px;
+  background: var(--surface);
+  border: 1px solid var(--line);
+  box-shadow: var(--shadow);
+  font-size: 13px;
+  max-width: 360px;
+}
+.toast.ok { border-color: var(--ok); }
+.toast.err { border-color: var(--danger); color: var(--danger); }
+
+/* Custom floating dropdown (replaces native datalist) */
+.combo-menu {
+  position: fixed;
+  z-index: 60;
+  min-width: 110px;
+  max-height: 220px;
+  overflow-y: auto;
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  box-shadow: var(--shadow);
+  padding: 4px;
+}
+.combo-item {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: 100%;
+  border: 0;
+  background: transparent;
+  color: var(--text);
+  text-align: left;
+  padding: 6px 9px;
+  border-radius: 6px;
+  font-size: 13px;
+  font-variant-numeric: tabular-nums;
+  cursor: pointer;
+}
+.combo-item:hover,
+.combo-item.active {
+  background: var(--accent-soft);
+}
+.combo-swatch {
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  flex: none;
+  border: 1px solid rgba(128, 128, 128, 0.35);
+}
+</style>
+</head>
+<body>
+
+<header class="bar">
+  <div class="bar-left">
+    <h1>Dashboard</h1>
+    <span id="saveStatus" class="save-status">読み込み中…</span>
+  </div>
+  <div class="bar-actions">
+    <button type="button" class="btn" id="todayBtn">今日</button>
+    <button type="button" class="btn" id="csvBtn">CSV出力</button>
+    <button type="button" class="btn" id="settingsBtn">設定</button>
+  </div>
+</header>
+
+<div class="notice" id="weeklyNotice" hidden>
+  <div class="notice-inner">
+    <span id="weeklyNoticeText"></span>
+    <div class="notice-actions">
+      <button type="button" class="btn primary small" id="weeklySaveFolderBtn">指定フォルダへ保存</button>
+      <button type="button" class="btn small" id="weeklyDownloadBtn">ダウンロードで保存</button>
+      <button type="button" class="btn small" id="weeklyDismissBtn">あとで</button>
+    </div>
+  </div>
+</div>
+
+<main>
+  <!-- Date selection -->
+  <section class="date-section" aria-label="日付選択">
+    <h2 class="date-heading" id="dateHeading">今日の記録</h2>
+    <div class="date-nav">
+      <button type="button" class="date-nav-btn" id="prevDayBtn" aria-label="前日">◄</button>
+      <div class="date-input-wrap">
+        <input type="date" id="datePicker" class="date-input" aria-label="日付を選択">
+      </div>
+      <button type="button" class="date-nav-btn" id="nextDayBtn" aria-label="翌日">►</button>
+      <span id="dateDisplay" class="date-display"></span>
+    </div>
+  </section>
+
+  <!-- Middle 2-column workspace -->
+  <section class="workspace-grid">
+    <!-- Left: Task input table -->
+    <div class="card">
+      <div class="card-head">
+        <h2>タスク入力</h2>
+        <span class="hint">入力直後に自動保存されます</span>
+      </div>
+      <div class="table-wrap">
+        <table class="task-table">
+          <colgroup>
+            <col class="c-no">
+            <col class="c-cat">
+            <col class="c-detail">
+            <col class="c-pstart">
+            <col class="c-pdur">
+            <col class="c-astart">
+            <col class="c-aend">
+            <col class="c-adur">
+            <col class="c-del">
+          </colgroup>
+          <thead>
+            <tr>
+              <th>#</th>
+              <th>分類</th>
+              <th>詳細</th>
+              <th>予定開始</th>
+              <th>予定(h)</th>
+              <th>実績開始</th>
+              <th>実績終了</th>
+              <th>実績(h)</th>
+              <th title="クリア / 削除">×</th>
+            </tr>
+          </thead>
+          <tbody id="taskTbody"></tbody>
+        </table>
+      </div>
+      <div class="table-foot">
+        <button type="button" class="btn small" id="addRowBtn">＋ 行を追加</button>
+        <div class="day-totals">
+          <span class="muted">予定合計: <strong id="totalPlanText">0.0h</strong></span>
+          <span class="muted">実績合計: <strong id="totalActualText">0.0h</strong></span>
+        </div>
+      </div>
+    </div>
+
+    <!-- Right: Timeline 8:00 - 20:00 (30min slots) -->
+    <div class="card timeline-card">
+      <div class="card-head">
+        <h2>タイムスケジュール</h2>
+        <span class="hint">8:00–20:00（30分単位・予定のみ）</span>
+      </div>
+      <div class="timeline-scroll" id="timelineScroll">
+        <div class="timeline-grid">
+          <div class="timeline-labels" id="timelineLabels"></div>
+          <div class="timeline-body" id="timelineBody">
+            <div id="timelineSlots"></div>
+            <div class="timeline-events" id="timelineEvents"></div>
+            <div class="tl-now-line" id="timelineNowLine" hidden></div>
+          </div>
+        </div>
+      </div>
+      <div class="timeline-empty-note" id="timelineNote">
+        左の表で「予定開始」と「予定(h)」を入力するとここに表示されます。
+      </div>
+    </div>
+  </section>
+
+  <!-- Bottom: Dashboard Chart -->
+  <section class="card" aria-label="ダッシュボード">
+    <div class="card-head">
+      <div>
+        <h2>過去1週間の所要時間推移</h2>
+        <p class="hint" id="chartRangeLabel"></p>
+      </div>
+      <div class="stats-row">
+        <div class="stat-pill">7日間実績合計 <strong id="statActualWeek">0.0h</strong></div>
+        <div class="stat-pill">7日間予定合計 <strong id="statPlanWeek">0.0h</strong></div>
+      </div>
+    </div>
+    <div class="legend" id="chartLegend"></div>
+    <div class="chart-wrap" id="chartWrap">
+      <svg id="weeklyChart" role="img" aria-label="過去1週間の日ごとの所要時間グラフ"></svg>
+      <div class="chart-tooltip" id="chartTooltip" hidden></div>
+    </div>
+  </section>
+</main>
+
+<!-- Datalists for input suggestions -->
+<datalist id="categoryOptions"></datalist>
+<datalist id="timeOptions"></datalist>
+<datalist id="durationOptions"></datalist>
+
+<!-- Settings Modal -->
+<div class="modal-backdrop" id="settingsModal" hidden>
+  <div class="modal" role="dialog" aria-modal="true" aria-labelledby="settingsTitle">
+    <div class="modal-head">
+      <h2 id="settingsTitle">設定</h2>
+      <button type="button" class="btn icon" data-close="settingsModal" aria-label="閉じる">✕</button>
+    </div>
+    <div class="modal-body">
+      <!-- Theme -->
+      <div class="section-block">
+        <h3>テーマ</h3>
+        <div class="field-row">
+          <div class="seg" role="group" aria-label="テーマ切替">
+            <button type="button" id="themeDarkBtn" aria-pressed="true">ダーク</button>
+            <button type="button" id="themeLightBtn" aria-pressed="false">ライト</button>
+          </div>
+          <span class="hint">デフォルトはダークテーマです。</span>
+        </div>
+      </div>
+
+      <!-- Categories -->
+      <div class="section-block">
+        <h3>分類の管理</h3>
+        <p class="hint">名称や色を変更すると過去日の表示・グラフにも反映されます。表では自由入力も可能です。</p>
+        <div class="field-row">
+          <input type="color" id="newCatColor" class="color-picker" value="#3987e5" title="色を選択">
+          <input type="text" id="newCatName" class="text-input" placeholder="新しい分類名（例：会議）" maxlength="30" style="flex:1; min-width:160px;">
+          <button type="button" class="btn primary small" id="addCatBtn">追加</button>
+        </div>
+        <div class="cat-list" id="catList"></div>
+      </div>
+
+      <!-- Export folder -->
+      <div class="section-block">
+        <h3>CSV出力先フォルダ（週次自動出力用）</h3>
+        <div class="info-box">
+          現在の登録フォルダ：<strong id="folderStatusText">未設定</strong><br>
+          <span class="muted">Chrome / Edge の File System Access API を利用します。<code>file://</code> で直接開いている場合、ブラウザのセキュリティ仕様によりフォルダ記憶が制限されることがあり、その場合は通常ダウンロードへフォールバックします。</span>
+        </div>
+        <div class="field-row">
+          <button type="button" class="btn small" id="pickFolderBtn">フォルダを選択…</button>
+          <button type="button" class="btn small" id="clearFolderBtn">登録を解除</button>
+        </div>
+      </div>
+
+      <!-- Backup / Restore -->
+      <div class="section-block">
+        <h3>データバックアップ・復元</h3>
+        <p class="hint">ブラウザのデータ消去に備えて、全データをJSONファイルで保存・復元できます。</p>
+        <div class="field-row">
+          <button type="button" class="btn small" id="backupExportBtn">JSONバックアップを保存</button>
+          <label class="btn small" style="cursor:pointer;">
+            JSONから復元
+            <input type="file" id="backupImportInput" accept=".json,application/json" hidden>
+          </label>
+        </div>
+      </div>
+    </div>
+    <div class="modal-foot">
+      <button type="button" class="btn primary" data-close="settingsModal">閉じる</button>
+    </div>
+  </div>
+</div>
+
+<!-- CSV Export Modal -->
+<div class="modal-backdrop" id="csvModal" hidden>
+  <div class="modal" role="dialog" aria-modal="true" aria-labelledby="csvTitle">
+    <div class="modal-head">
+      <h2 id="csvTitle">CSV出力</h2>
+      <button type="button" class="btn icon" data-close="csvModal" aria-label="閉じる">✕</button>
+    </div>
+    <div class="modal-body">
+      <div class="section-block">
+        <h3>手動出力（期間指定）</h3>
+        <div class="field-row">
+          <label class="field-label" for="csvStart">開始日</label>
+          <input type="date" id="csvStart" class="text-input">
+        </div>
+        <div class="field-row">
+          <label class="field-label" for="csvEnd">終了日</label>
+          <input type="date" id="csvEnd" class="text-input">
+        </div>
+        <div class="field-row">
+          <button type="button" class="btn primary" id="csvSaveFolderBtn">指定フォルダへ保存</button>
+          <button type="button" class="btn" id="csvDownloadBtn">ダウンロードで保存</button>
+        </div>
+        <p class="hint">
+          ファイル名：<code>Dashboard_手動_&lt;開始&gt;_&lt;終了&gt;_出力&lt;yyyy-MM-dd-HHmm&gt;.csv</code><br>
+          形式：UTF-8（BOM付き）、CRLF、全項目ダブルクォート囲み（Excel対応）
+        </p>
+      </div>
+
+      <div class="section-block">
+        <h3>週次自動出力の状況</h3>
+        <div class="info-box" id="weeklyStatusBox"></div>
+        <div class="field-row">
+          <button type="button" class="btn small" id="csvPickFolderBtn">出力先フォルダを選択…</button>
+        </div>
+      </div>
+    </div>
+    <div class="modal-foot">
+      <button type="button" class="btn" data-close="csvModal">閉じる</button>
+    </div>
+  </div>
+</div>
+
+<div id="comboMenu" class="combo-menu" role="listbox" hidden></div>
+<div class="toast" id="toast" hidden></div>
+
+<script>
+(() => {
+  'use strict';
+
+  /* =========================================================
+   * Constants & Defaults
+   * ========================================================= */
+  const STORAGE_KEY = 'dashboard_app_state_v1';
+  const IDB_NAME = 'dashboard_fs_v1';
+  const IDB_STORE = 'handles';
+  const IDB_KEY = 'exportDir';
+  const DEFAULT_ROWS = 10;
+  const TL_START_MIN = 8 * 60;  // 08:00
+  const TL_END_MIN = 20 * 60;   // 20:00
+  const TL_SLOT_PX = 24;        // 30min = 24px (576px total)
+  const UNREG_COLOR = '#8e8d87';
+  const WEEKDAYS = ['日', '月', '火', '水', '木', '金', '土'];
+
+  const DEFAULT_CATEGORIES = [
+    { id: 'cat_1', name: '業務', color: '#3987e5', active: true },
+    { id: 'cat_2', name: '会議', color: '#e07b22', active: true },
+    { id: 'cat_3', name: '学習', color: '#2ea06c', active: true },
+    { id: 'cat_4', name: '企画・調査', color: '#9b6bdf', active: true },
+    { id: 'cat_5', name: '休憩・その他', color: '#7a828c', active: true },
+  ];
+
+  /* =========================================================
+   * Date & Time helpers
+   * ========================================================= */
+  const pad2 = (n) => String(n).padStart(2, '0');
+
+  function formatDateISO(d) {
+    return `${d.getFullYear()}-${pad2(d.getMonth() + 1)}-${pad2(d.getDate())}`;
+  }
+
+  function parseDateISO(iso) {
+    const [y, m, d] = iso.split('-').map(Number);
+    return new Date(y, m - 1, d);
+  }
+
+  function addDaysISO(iso, delta) {
+    const d = parseDateISO(iso);
+    d.setDate(d.getDate() + delta);
+    return formatDateISO(d);
+  }
+
+  function todayISO() {
+    return formatDateISO(new Date());
+  }
+
+  function nowHHMM() {
+    const n = new Date();
+    return `${pad2(n.getHours())}:${pad2(n.getMinutes())}`;
+  }
+
+  function nowTimestampFile() {
+    const n = new Date();
+    return `${n.getFullYear()}-${pad2(n.getMonth() + 1)}-${pad2(n.getDate())}-${pad2(n.getHours())}${pad2(n.getMinutes())}`;
+  }
+
+  function formatDisplayDate(iso) {
+    const d = parseDateISO(iso);
+    const w = d.getDay();
+    return {
+      text: `${d.getFullYear()}/${pad2(d.getMonth() + 1)}/${pad2(d.getDate())}(${WEEKDAYS[w]})`,
+      short: `${d.getMonth() + 1}/${d.getDate()}(${WEEKDAYS[w]})`,
+      weekday: WEEKDAYS[w],
+      dayIndex: w,
+    };
+  }
+
+  function getMondayISO(iso) {
+    const d = parseDateISO(iso);
+    const day = d.getDay();
+    const diff = day === 0 ? -6 : 1 - day;
+    d.setDate(d.getDate() + diff);
+    return formatDateISO(d);
+  }
+
+  function parseTimeToMin(str) {
+    if (!str) return null;
+    const norm = String(str).trim().replace(/[０-９：]/g, (ch) => {
+      if (ch === '：') return ':';
+      return String.fromCharCode(ch.charCodeAt(0) - 0xFEE0);
+    });
+    const m = /^(\d{1,2}):(\d{1,2})$/.exec(norm);
+    if (!m) return null;
+    const h = Number(m[1]);
+    const mm = Number(m[2]);
+    if (h < 0 || h > 23 || mm < 0 || mm > 59) return null;
+    return h * 60 + mm;
+  }
+
+  function normalizeTimeStr(str) {
+    const min = parseTimeToMin(str);
+    if (min === null) return String(str || '').trim();
+    return `${pad2(Math.floor(min / 60))}:${pad2(min % 60)}`;
+  }
+
+  function minToHoursStr(min) {
+    if (min === null || min === undefined || !Number.isFinite(min)) return '';
+    return String(Number((min / 60).toFixed(2)));
+  }
+
+  function parseDurationMin(str) {
+    if (str === '' || str === null || str === undefined) return null;
+    const norm = String(str).trim().replace(/[０-９．。]/g, (ch) => {
+      if (ch === '．' || ch === '。') return '.';
+      return String.fromCharCode(ch.charCodeAt(0) - 0xFEE0);
+    });
+    if (!norm) return null;
+    const hours = Number(norm);
+    if (!Number.isFinite(hours) || hours < 0) return null;
+    return Math.round(hours * 60);
+  }
+
+  function minToHHMM(min) {
+    const clamped = Math.max(0, Math.min(24 * 60, min));
+    return `${pad2(Math.floor(clamped / 60))}:${pad2(clamped % 60)}`;
+  }
+
+  function calcActualDuration(row) {
+    const s = parseTimeToMin(row.actualStart);
+    const e = parseTimeToMin(row.actualEnd);
+    if (s === null || e === null) return null;
+    return e - s;
+  }
+
+  function isRowEmpty(row) {
+    return !(
+      row.categoryId ||
+      (row.categoryName && row.categoryName.trim()) ||
+      (row.detail && row.detail.trim()) ||
+      (row.planStart && row.planStart.trim()) ||
+      (row.planDuration && String(row.planDuration).trim()) ||
+      (row.actualStart && row.actualStart.trim()) ||
+      (row.actualEnd && row.actualEnd.trim())
+    );
+  }
+
+  function uid(prefix = 'id') {
+    return `${prefix}_${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 7)}`;
+  }
+
+  function escapeHtml(s) {
+    return String(s ?? '').replace(/[&<>"']/g, (c) => (
+      { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]
+    ));
+  }
+
+  /* =========================================================
+   * State & Storage
+   * ========================================================= */
+  function createEmptyRow() {
+    return {
+      id: uid('row'),
+      categoryId: '',
+      categoryName: '',
+      detail: '',
+      planStart: '',
+      planDuration: '',
+      actualStart: '',
+      actualEnd: '',
+    };
+  }
+
+  function createDefaultState() {
+    return {
+      version: 2,
+      theme: 'dark',
+      categories: DEFAULT_CATEGORIES.map((c) => ({ ...c })),
+      records: {},
+      meta: {
+        lastExportedWeekEnd: '',
+        lastWeeklyExportAt: '',
+        folderName: '',
+      },
+    };
+  }
+
+  function loadState() {
+    try {
+      const raw = localStorage.getItem(STORAGE_KEY);
+      if (!raw) return createDefaultState();
+      const parsed = JSON.parse(raw);
+      if (!parsed || typeof parsed !== 'object') return createDefaultState();
+      const loadedVersion = Number(parsed.version || 1);
+      const records = parsed.records && typeof parsed.records === 'object' ? parsed.records : {};
+      // Migrate v1 planDuration from minutes to hours
+      if (loadedVersion < 2) {
+        Object.keys(records).forEach((dateKey) => {
+          const rows = records[dateKey];
+          if (!Array.isArray(rows)) return;
+          rows.forEach((r) => {
+            if (!r || r.planDuration === '' || r.planDuration === null || r.planDuration === undefined) return;
+            const mins = Number(r.planDuration);
+            if (Number.isFinite(mins) && mins > 0) {
+              r.planDuration = minToHoursStr(mins);
+            }
+          });
+        });
+      }
+      return {
+        version: 2,
+        theme: parsed.theme === 'light' ? 'light' : 'dark',
+        categories: Array.isArray(parsed.categories) && parsed.categories.length
+          ? parsed.categories
+          : DEFAULT_CATEGORIES.map((c) => ({ ...c })),
+        records,
+        meta: {
+          lastExportedWeekEnd: parsed.meta?.lastExportedWeekEnd || '',
+          lastWeeklyExportAt: parsed.meta?.lastWeeklyExportAt || '',
+          folderName: parsed.meta?.folderName || '',
+        },
+      };
+    } catch (e) {
+      console.error('Failed to load state:', e);
+      return createDefaultState();
+    }
+  }
+
+  let state = loadState();
+  let lastKnownToday = todayISO();
+  let selectedDate = lastKnownToday;
+  let dirHandle = null;
+  let pendingWeekly = null; // { start, end, filename, csv }
+  let saveTimer = null;
+
+  function persistState() {
+    try {
+      localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+      const el = document.getElementById('saveStatus');
+      el.textContent = `保存済み ${nowHHMM()}`;
+      el.className = 'save-status saved';
+    } catch (e) {
+      console.error('Failed to save state:', e);
+      const el = document.getElementById('saveStatus');
+      el.textContent = '保存エラー';
+      el.className = 'save-status';
+    }
+  }
+
+  function markSavingAndPersist() {
+    const el = document.getElementById('saveStatus');
+    el.textContent = '保存中…';
+    el.className = 'save-status saving';
+    if (saveTimer) clearTimeout(saveTimer);
+    saveTimer = setTimeout(() => {
+      persistState();
+    }, 60);
+  }
+
+  function ensureRowsForDate(iso) {
+    if (!Array.isArray(state.records[iso])) {
+      state.records[iso] = Array.from({ length: DEFAULT_ROWS }, createEmptyRow);
+    } else if (state.records[iso].length < DEFAULT_ROWS) {
+      while (state.records[iso].length < DEFAULT_ROWS) {
+        state.records[iso].push(createEmptyRow());
+      }
+    }
+    return state.records[iso];
+  }
+
+  function getCategoryById(id) {
+    return state.categories.find((c) => c.id === id) || null;
+  }
+
+  function getCategoryByName(name) {
+    const trimmed = String(name || '').trim();
+    if (!trimmed) return null;
+    return state.categories.find((c) => c.name === trimmed) || null;
+  }
+
+  function resolveRowCategory(row) {
+    if (row.categoryId) {
+      const cat = getCategoryById(row.categoryId);
+      if (cat) return { key: cat.id, name: cat.name, color: cat.color, registered: true };
+    }
+    const raw = (row.categoryName || '').trim();
+    if (raw) {
+      const match = getCategoryByName(raw);
+      if (match) return { key: match.id, name: match.name, color: match.color, registered: true };
+      return { key: `unreg:${raw}`, name: raw, color: UNREG_COLOR, registered: false };
+    }
+    return { key: 'none', name: '未分類', color: UNREG_COLOR, registered: false };
+  }
+
+  /* =========================================================
+   * IndexedDB for File System Access API DirectoryHandle
+   * ========================================================= */
+  function openHandleDB() {
+    return new Promise((resolve, reject) => {
+      if (!('indexedDB' in window)) {
+        reject(new Error('IndexedDB unsupported'));
+        return;
+      }
+      const req = indexedDB.open(IDB_NAME, 1);
+      req.onupgradeneeded = () => {
+        const db = req.result;
+        if (!db.objectStoreNames.contains(IDB_STORE)) {
+          db.createObjectStore(IDB_STORE);
+        }
+      };
+      req.onsuccess = () => resolve(req.result);
+      req.onerror = () => reject(req.error);
+    });
+  }
+
+  async function saveDirHandle(handle) {
+    try {
+      const db = await openHandleDB();
+      await new Promise((resolve, reject) => {
+        const tx = db.transaction(IDB_STORE, 'readwrite');
+        tx.objectStore(IDB_STORE).put(handle, IDB_KEY);
+        tx.oncomplete = () => resolve();
+        tx.onerror = () => reject(tx.error);
+      });
+      db.close();
+    } catch (e) {
+      console.warn('Could not persist directory handle:', e);
+    }
+  }
+
+  async function loadDirHandle() {
+    try {
+      const db = await openHandleDB();
+      const handle = await new Promise((resolve, reject) => {
+        const tx = db.transaction(IDB_STORE, 'readonly');
+        const req = tx.objectStore(IDB_STORE).get(IDB_KEY);
+        req.onsuccess = () => resolve(req.result || null);
+        req.onerror = () => reject(req.error);
+      });
+      db.close();
+      return handle;
+    } catch (e) {
+      return null;
+    }
+  }
+
+  async function clearDirHandle() {
+    dirHandle = null;
+    state.meta.folderName = '';
+    persistState();
+    try {
+      const db = await openHandleDB();
+      await new Promise((resolve, reject) => {
+        const tx = db.transaction(IDB_STORE, 'readwrite');
+        tx.objectStore(IDB_STORE).delete(IDB_KEY);
+        tx.oncomplete = () => resolve();
+        tx.onerror = () => reject(tx.error);
+      });
+      db.close();
+    } catch (e) {
+      // ignore
+    }
+    updateFolderUI();
+    showToast('出力先フォルダの登録を解除しました');
+  }
+
+  async function pickExportFolder() {
+    if (typeof window.showDirectoryPicker !== 'function') {
+      showToast('この環境ではフォルダ選択（File System Access API）が利用できません。通常ダウンロードをご利用ください。', 'err');
+      return false;
+    }
+    try {
+      const handle = await window.showDirectoryPicker({ mode: 'readwrite' });
+      dirHandle = handle;
+      state.meta.folderName = handle.name || '選択済みフォルダ';
+      persistState();
+      await saveDirHandle(handle);
+      updateFolderUI();
+      showToast(`出力先フォルダ「${state.meta.folderName}」を登録しました`, 'ok');
+      return true;
+    } catch (e) {
+      if (e && e.name === 'AbortError') return false;
+      console.error('Folder picker error:', e);
+      showToast('フォルダの選択に失敗しました（file:// の制約の場合は通常ダウンロードをご利用ください）', 'err');
+      return false;
+    }
+  }
+
+  async function writeCsvToFolder(filename, csvContent, allowPrompt = true) {
+    if (!dirHandle) {
+      const ok = await pickExportFolder();
+      if (!ok || !dirHandle) return false;
+    }
+    try {
+      if (dirHandle.queryPermission) {
+        let perm = await dirHandle.queryPermission({ mode: 'readwrite' });
+        if (perm !== 'granted') {
+          if (!allowPrompt) return false;
+          perm = await dirHandle.requestPermission({ mode: 'readwrite' });
+          if (perm !== 'granted') return false;
+        }
+      }
+      const fileHandle = await dirHandle.getFileHandle(filename, { create: true });
+      const writable = await fileHandle.createWritable();
+      await writable.write(csvContent);
+      await writable.close();
+      return true;
+    } catch (e) {
+      console.error('Write to folder failed:', e);
+      return false;
+    }
+  }
+
+  function downloadBlob(filename, content, mime = 'text/csv;charset=utf-8;') {
+    const blob = new Blob([content], { type: mime });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = filename;
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+    setTimeout(() => URL.revokeObjectURL(url), 1000);
+  }
+
+  /* =========================================================
+   * Toast notification
+   * ========================================================= */
+  let toastTimer = null;
+  function showToast(msg, type = '') {
+    const el = document.getElementById('toast');
+    el.textContent = msg;
+    el.className = `toast ${type}`;
+    el.hidden = false;
+    if (toastTimer) clearTimeout(toastTimer);
+    toastTimer = setTimeout(() => { el.hidden = true; }, 3800);
+  }
+
+  /* =========================================================
+   * Theme
+   * ========================================================= */
+  function applyTheme(theme) {
+    state.theme = theme === 'light' ? 'light' : 'dark';
+    document.documentElement.setAttribute('data-theme', state.theme);
+    const darkBtn = document.getElementById('themeDarkBtn');
+    const lightBtn = document.getElementById('themeLightBtn');
+    if (darkBtn && lightBtn) {
+      darkBtn.setAttribute('aria-pressed', state.theme === 'dark' ? 'true' : 'false');
+      lightBtn.setAttribute('aria-pressed', state.theme === 'light' ? 'true' : 'false');
+    }
+  }
+
+  /* =========================================================
+   * Datalists (Suggestions)
+   * ========================================================= */
+  function populateStaticDatalists() {
+    // Kept for backward compatibility; custom dropdown reads options directly.
+  }
+
+  function updateCategoryDatalist() {
+    // Kept for backward compatibility; custom dropdown reads state.categories directly.
+  }
+
+  /* =========================================================
+   * Custom Combobox Dropdown (reliable across Chrome & WebView)
+   * ========================================================= */
+  let comboState = { input: null, field: '', items: [], activeIdx: -1 };
+
+  function getComboOptions(field) {
+    if (field === 'cat') {
+      return state.categories
+        .filter((c) => c.active)
+        .map((c) => ({ value: c.name, label: c.name, color: c.color }));
+    }
+    if (field === 'planStart') {
+      const list = [];
+      for (let m = 6 * 60; m <= 23 * 60 + 30; m += 30) {
+        const s = minToHHMM(m);
+        list.push({ value: s, label: s });
+      }
+      return list;
+    }
+    if (field === 'planDuration') {
+      return [0.25, 0.5, 0.75, 1, 1.5, 2, 2.5, 3, 4, 5].map((h) => ({
+        value: String(h),
+        label: `${h}h`,
+      }));
+    }
+    return [];
+  }
+
+  function closeComboMenu() {
+    const menu = document.getElementById('comboMenu');
+    if (menu) menu.hidden = true;
+    comboState = { input: null, field: '', items: [], activeIdx: -1 };
+  }
+
+  function positionComboMenu(input) {
+    const menu = document.getElementById('comboMenu');
+    const rect = input.getBoundingClientRect();
+    const minW = input.dataset.field === 'cat' ? Math.max(150, rect.width) : Math.max(92, rect.width);
+    menu.style.minWidth = `${Math.round(minW)}px`;
+    menu.style.maxWidth = '240px';
+
+    // Temporarily ensure width is computed before checking viewport overflow
+    const menuH = Math.min(220, menu.scrollHeight + 8);
+    const spaceBelow = window.innerHeight - rect.bottom - 8;
+    const spaceAbove = rect.top - 8;
+
+    let left = rect.left;
+    const actualW = Math.max(minW, menu.offsetWidth || minW);
+    if (left + actualW > window.innerWidth - 8) {
+      left = Math.max(8, window.innerWidth - actualW - 8);
+    }
+
+    let top = rect.bottom + 3;
+    if (spaceBelow < menuH && spaceAbove > spaceBelow) {
+      top = Math.max(8, rect.top - menuH - 3);
+    }
+
+    menu.style.left = `${Math.round(left)}px`;
+    menu.style.top = `${Math.round(top)}px`;
+  }
+
+  function openComboMenu(input) {
+    const field = input.dataset.field;
+    if (field !== 'cat' && field !== 'planStart' && field !== 'planDuration') return;
+    const items = getComboOptions(field);
+    if (!items.length) {
+      closeComboMenu();
+      return;
+    }
+
+    const menu = document.getElementById('comboMenu');
+    const curVal = String(input.value || '').trim();
+    const activeIdx = items.findIndex((it) => it.value === curVal);
+
+    menu.innerHTML = items.map((it, idx) => `
+      <button type="button" class="combo-item ${idx === activeIdx ? 'active' : ''}" data-idx="${idx}">
+        ${it.color ? `<span class="combo-swatch" style="background:${it.color};"></span>` : ''}
+        <span>${escapeHtml(it.label)}</span>
+      </button>
+    `).join('');
+
+    menu.hidden = false;
+    comboState = { input, field, items, activeIdx };
+    positionComboMenu(input);
+
+    // Scroll active item (or 08:00 for time list) into view
+    const targetIdx = activeIdx >= 0
+      ? activeIdx
+      : (field === 'planStart' ? items.findIndex((it) => it.value === '08:00') : -1);
+    if (targetIdx >= 0) {
+      const targetEl = menu.querySelector(`.combo-item[data-idx="${targetIdx}"]`);
+      if (targetEl) targetEl.scrollIntoView({ block: 'nearest' });
+    }
+  }
+
+  function selectComboItem(idx) {
+    const { input, items } = comboState;
+    if (!input || !items[idx]) return;
+    input.value = items[idx].value;
+    input.dispatchEvent(new Event('input', { bubbles: true }));
+    closeComboMenu();
+  }
+
+  function updateComboActiveVisual() {
+    const menu = document.getElementById('comboMenu');
+    menu.querySelectorAll('.combo-item').forEach((el, i) => {
+      el.classList.toggle('active', i === comboState.activeIdx);
+      if (i === comboState.activeIdx) el.scrollIntoView({ block: 'nearest' });
+    });
+  }
+
+  /* =========================================================
+   * Rendering: Date Navigation
+   * ========================================================= */
+  function renderDateNav() {
+    const today = todayISO();
+    const info = formatDisplayDate(selectedDate);
+    document.getElementById('datePicker').value = selectedDate;
+    const disp = document.getElementById('dateDisplay');
+    disp.textContent = info.text;
+    disp.className = 'date-display' + (info.dayIndex === 6 ? ' sat' : info.dayIndex === 0 ? ' sun' : '');
+
+    const heading = document.getElementById('dateHeading');
+    if (selectedDate === today) {
+      heading.textContent = '今日の記録';
+    } else if (selectedDate > today) {
+      heading.textContent = `${info.text} の予定（未来）`;
+    } else {
+      heading.textContent = `${info.text} の記録`;
+    }
+    document.getElementById('todayBtn').disabled = (selectedDate === today);
+  }
+
+  /* =========================================================
+   * Rendering: Task Table
+   * ========================================================= */
+  function renderTaskTable() {
+    const rows = ensureRowsForDate(selectedDate);
+    const tbody = document.getElementById('taskTbody');
+    tbody.innerHTML = '';
+
+    rows.forEach((row, idx) => {
+      const tr = document.createElement('tr');
+      tr.dataset.rowId = row.id;
+      const catInfo = resolveRowCategory(row);
+      const catText = row.categoryId ? (getCategoryById(row.categoryId)?.name || row.categoryName) : row.categoryName;
+      const aDur = calcActualDuration(row);
+
+      tr.innerHTML = `
+        <td class="row-no">${idx + 1}</td>
+        <td>
+          <div class="cat-cell-wrap">
+            <span class="cat-dot" style="background:${catText ? catInfo.color : 'transparent'};"></span>
+            <input type="text" class="cell-input" data-field="cat" autocomplete="off" placeholder="分類" value="${escapeHtml(catText)}">
+          </div>
+        </td>
+        <td>
+          <input type="text" class="cell-input" data-field="detail" placeholder="タスク詳細" value="${escapeHtml(row.detail)}">
+        </td>
+        <td>
+          <input type="text" class="cell-input" data-field="planStart" autocomplete="off" placeholder="09:00" value="${escapeHtml(row.planStart)}" style="text-align:center;">
+        </td>
+        <td>
+          <input type="number" class="cell-input" data-field="planDuration" autocomplete="off" min="0" step="0.25" placeholder="1.0" value="${escapeHtml(row.planDuration)}" style="text-align:right;">
+        </td>
+        <td>
+          <div class="time-btn-cell">
+            <button type="button" class="stamp-btn" data-action="stampStart" title="現在時刻を入力">開始</button>
+            <input type="text" class="cell-input" data-field="actualStart" placeholder="09:00" value="${escapeHtml(row.actualStart)}">
+          </div>
+        </td>
+        <td>
+          <div class="time-btn-cell">
+            <button type="button" class="stamp-btn" data-action="stampEnd" title="現在時刻を入力">終了</button>
+            <input type="text" class="cell-input" data-field="actualEnd" placeholder="10:00" value="${escapeHtml(row.actualEnd)}">
+          </div>
+        </td>
+        <td>
+          <div class="dur-display ${aDur !== null && aDur < 0 ? 'warn' : ''}" data-role="actualDur">${formatActualDurCell(aDur)}</div>
+        </td>
+        <td style="text-align:center;">
+          <button type="button" class="row-del-btn" data-action="removeRow" title="${rows.length > DEFAULT_ROWS ? 'この行を削除' : 'この行をクリア'}">×</button>
+        </td>
+      `;
+      tbody.appendChild(tr);
+    });
+
+    updateDayTotals();
+  }
+
+  function formatActualDurCell(min) {
+    if (min === null) return '';
+    const h = minToHoursStr(min);
+    if (min < 0) return `⚠ ${h}h`;
+    return `${h}h`;
+  }
+
+  function updateDayTotals() {
+    const rows = ensureRowsForDate(selectedDate);
+    let pTotal = 0;
+    let aTotal = 0;
+    rows.forEach((r) => {
+      const pd = parseDurationMin(r.planDuration);
+      if (pd !== null) pTotal += pd;
+      const ad = calcActualDuration(r);
+      if (ad !== null && ad > 0) aTotal += ad;
+    });
+    document.getElementById('totalPlanText').textContent = `${(pTotal / 60).toFixed(2).replace(/\.00$/, '.0')}h`;
+    document.getElementById('totalActualText').textContent = `${(aTotal / 60).toFixed(2).replace(/\.00$/, '.0')}h`;
+  }
+
+  function findRow(rowId) {
+    const rows = ensureRowsForDate(selectedDate);
+    return rows.find((r) => r.id === rowId) || null;
+  }
+
+  function handleTableInput(e) {
+    const input = e.target;
+    if (!(input instanceof HTMLInputElement)) return;
+    const tr = input.closest('tr');
+    if (!tr) return;
+    const row = findRow(tr.dataset.rowId);
+    if (!row) return;
+    const field = input.dataset.field;
+
+    if (field === 'cat') {
+      const val = input.value;
+      const matched = getCategoryByName(val);
+      if (matched) {
+        row.categoryId = matched.id;
+        row.categoryName = '';
+      } else {
+        row.categoryId = '';
+        row.categoryName = val;
+      }
+      const dot = tr.querySelector('.cat-dot');
+      if (dot) {
+        const info = resolveRowCategory(row);
+        dot.style.background = val.trim() ? info.color : 'transparent';
+      }
+      renderTimeline();
+      renderWeeklyChart();
+    } else if (field === 'detail') {
+      row.detail = input.value;
+      renderTimeline();
+    } else if (field === 'planStart') {
+      row.planStart = input.value;
+      renderTimeline();
+    } else if (field === 'planDuration') {
+      row.planDuration = input.value;
+      updateDayTotals();
+      renderTimeline();
+      renderWeeklyChart();
+    } else if (field === 'actualStart' || field === 'actualEnd') {
+      row[field] = input.value;
+      const durEl = tr.querySelector('[data-role="actualDur"]');
+      const ad = calcActualDuration(row);
+      durEl.textContent = formatActualDurCell(ad);
+      durEl.classList.toggle('warn', ad !== null && ad < 0);
+      updateDayTotals();
+      renderWeeklyChart();
+    }
+
+    markSavingAndPersist();
+  }
+
+  function handleTableChange(e) {
+    const input = e.target;
+    if (!(input instanceof HTMLInputElement)) return;
+    const field = input.dataset.field;
+    if (field === 'planStart' || field === 'actualStart' || field === 'actualEnd') {
+      const norm = normalizeTimeStr(input.value);
+      if (norm !== input.value) {
+        input.value = norm;
+        handleTableInput(e);
+      }
+    }
+  }
+
+  function handleTableClick(e) {
+    const btn = e.target.closest('button[data-action]');
+    if (!btn) return;
+    const tr = btn.closest('tr');
+    if (!tr) return;
+    const rowId = tr.dataset.rowId;
+    const rows = ensureRowsForDate(selectedDate);
+    const idx = rows.findIndex((r) => r.id === rowId);
+    if (idx === -1) return;
+    const row = rows[idx];
+    const action = btn.dataset.action;
+
+    if (action === 'stampStart' || action === 'stampEnd') {
+      const now = nowHHMM();
+      if (action === 'stampStart') {
+        row.actualStart = now;
+        tr.querySelector('input[data-field="actualStart"]').value = now;
+      } else {
+        row.actualEnd = now;
+        tr.querySelector('input[data-field="actualEnd"]').value = now;
+      }
+      const durEl = tr.querySelector('[data-role="actualDur"]');
+      const ad = calcActualDuration(row);
+      durEl.textContent = formatActualDurCell(ad);
+      durEl.classList.toggle('warn', ad !== null && ad < 0);
+      updateDayTotals();
+      renderWeeklyChart();
+      markSavingAndPersist();
+    } else if (action === 'removeRow') {
+      if (rows.length > DEFAULT_ROWS) {
+        rows.splice(idx, 1);
+      } else {
+        rows[idx] = createEmptyRow();
+      }
+      markSavingAndPersist();
+      renderTaskTable();
+      renderTimeline();
+      renderWeeklyChart();
+    }
+  }
+
+  /* =========================================================
+   * Rendering: Timeline (8:00 - 20:00, 30min slots)
+   * ========================================================= */
+  function buildTimelineGridOnce() {
+    const labelsEl = document.getElementById('timelineLabels');
+    const slotsEl = document.getElementById('timelineSlots');
+    const labels = [];
+    const slots = [];
+    for (let m = TL_START_MIN; m < TL_END_MIN; m += 30) {
+      const isHour = m % 60 === 0;
+      const isHourEnd = (m + 30) % 60 === 0;
+      labels.push(`<div class="timeline-label ${isHour ? 'hour' : ''} ${isHourEnd ? 'hour-end' : ''}">${isHour ? `${Math.floor(m / 60)}:00` : ''}</div>`);
+      slots.push(`<div class="timeline-slot ${isHourEnd ? 'hour-end' : ''}"></div>`);
+    }
+    labelsEl.innerHTML = labels.join('');
+    slotsEl.innerHTML = slots.join('');
+  }
+
+  function layoutOverlappingEvents(events) {
+    if (!events.length) return [];
+    const sorted = [...events].sort((a, b) => a.visStart - b.visStart || b.visEnd - a.visEnd);
+    const placed = [];
+
+    let cluster = [];
+    let clusterEnd = -1;
+
+    function flushCluster() {
+      if (!cluster.length) return;
+      const cols = [];
+      cluster.forEach((ev) => {
+        let colIdx = -1;
+        for (let i = 0; i < cols.length; i++) {
+          if (cols[i] <= ev.visStart) {
+            colIdx = i;
+            break;
+          }
+        }
+        if (colIdx === -1) {
+          colIdx = cols.length;
+          cols.push(ev.visEnd);
+        } else {
+          cols[colIdx] = ev.visEnd;
+        }
+        ev.col = colIdx;
+      });
+      const totalCols = cols.length;
+      cluster.forEach((ev) => {
+        ev.totalCols = totalCols;
+        placed.push(ev);
+      });
+      cluster = [];
+      clusterEnd = -1;
+    }
+
+    sorted.forEach((ev) => {
+      if (!cluster.length || ev.visStart < clusterEnd) {
+        cluster.push(ev);
+        clusterEnd = Math.max(clusterEnd, ev.visEnd);
+      } else {
+        flushCluster();
+        cluster.push(ev);
+        clusterEnd = ev.visEnd;
+      }
+    });
+    flushCluster();
+    return placed;
+  }
+
+  function renderTimeline() {
+    const rows = ensureRowsForDate(selectedDate);
+    const eventsEl = document.getElementById('timelineEvents');
+    const rawEvents = [];
+    let outOfRangeCount = 0;
+
+    rows.forEach((row) => {
+      const startMin = parseTimeToMin(row.planStart);
+      const durMin = parseDurationMin(row.planDuration);
+      if (startMin === null || durMin === null || durMin <= 0) return;
+      const endMin = startMin + durMin;
+      const visStart = Math.max(startMin, TL_START_MIN);
+      const visEnd = Math.min(endMin, TL_END_MIN);
+      if (visEnd <= visStart) {
+        outOfRangeCount += 1;
+        return;
+      }
+      const catInfo = resolveRowCategory(row);
+      rawEvents.push({
+        rowId: row.id,
+        title: row.detail.trim() || catInfo.name || '（詳細なし）',
+        catName: catInfo.name,
+        color: catInfo.color,
+        startMin,
+        endMin,
+        visStart,
+        visEnd,
+        clippedTop: startMin < TL_START_MIN,
+        clippedBottom: endMin > TL_END_MIN,
+      });
+    });
+
+    const laidOut = layoutOverlappingEvents(rawEvents);
+    const pxPerMin = TL_SLOT_PX / 30;
+    const totalTimelinePx = (TL_END_MIN - TL_START_MIN) * pxPerMin;
+    eventsEl.innerHTML = laidOut.map((ev) => {
+      const top = (ev.visStart - TL_START_MIN) * pxPerMin;
+      const rawHeight = (ev.visEnd - ev.visStart) * pxPerMin;
+      const height = Math.max(10, rawHeight);
+      const isCompact = height < 20;
+      const labelAbove = isCompact && (top + height + 22 > totalTimelinePx);
+      const widthPct = 100 / ev.totalCols;
+      const leftPct = widthPct * ev.col;
+      const timeRange = `${minToHHMM(ev.startMin)}–${minToHHMM(ev.endMin)}`;
+      const prefix = ev.clippedTop ? '↑ ' : '';
+      const suffix = ev.clippedBottom ? ' ↓' : '';
+      const oneLineLabel = `${prefix}${ev.catName} ${timeRange}${suffix}`;
+      const tip = `${ev.catName}${ev.title && ev.title !== ev.catName ? ` / ${ev.title}` : ''} (${timeRange})`;
+      return `
+        <div class="tl-block ${isCompact ? 'compact' : ''} ${labelAbove ? 'label-above' : ''}" data-row-id="${ev.rowId}" data-cat-name="${escapeHtml(ev.catName)}" title="${escapeHtml(tip)}"
+          style="top:${top}px; height:${height - 1}px; left:calc(${leftPct}% + 2px); width:calc(${widthPct}% - 4px); background:${ev.color}; --block-color:${ev.color};">
+          <div class="tl-resize-handle top" data-handle="top" title="開始時刻を変更"></div>
+          <div class="tl-block-label">${escapeHtml(oneLineLabel)}</div>
+          <div class="tl-resize-handle bottom" data-handle="bottom" title="終了時刻を変更"></div>
+        </div>
+      `;
+    }).join('');
+
+    // Now line if viewing today
+    const nowLine = document.getElementById('timelineNowLine');
+    if (selectedDate === todayISO()) {
+      const n = new Date();
+      const curMin = n.getHours() * 60 + n.getMinutes();
+      if (curMin >= TL_START_MIN && curMin <= TL_END_MIN) {
+        nowLine.style.top = `${(curMin - TL_START_MIN) * pxPerMin}px`;
+        nowLine.hidden = false;
+      } else {
+        nowLine.hidden = true;
+      }
+    } else {
+      nowLine.hidden = true;
+    }
+
+    const noteEl = document.getElementById('timelineNote');
+    if (outOfRangeCount > 0) {
+      noteEl.textContent = `※ 8:00–20:00 の範囲外の予定が ${outOfRangeCount} 件あります（表で確認できます）。`;
+    } else if (rawEvents.length === 0) {
+      noteEl.textContent = '左の表で「予定開始」と「予定(h)」を入力するとここに表示されます。';
+    } else {
+      noteEl.textContent = 'ドラッグで移動、上下端で時間伸縮。クリックで表の該当行へ移動します。';
+    }
+  }
+
+  let tlDragState = null;
+  let tlSuppressClick = false;
+
+  function snapMin(val, step) {
+    return Math.round(val / step) * step;
+  }
+
+  function handleTimelinePointerDown(e) {
+    if (e.button !== 0 && e.pointerType === 'mouse') return;
+    const block = e.target.closest('.tl-block');
+    if (!block) return;
+    const rowId = block.dataset.rowId;
+    const row = findRow(rowId);
+    if (!row) return;
+
+    const origStart = parseTimeToMin(row.planStart);
+    const origDur = parseDurationMin(row.planDuration);
+    if (origStart === null || origDur === null || origDur <= 0) return;
+
+    const handle = e.target.closest('.tl-resize-handle');
+    const mode = handle ? (handle.dataset.handle === 'top' ? 'resize-top' : 'resize-bottom') : 'move';
+
+    e.preventDefault();
+    block.setPointerCapture?.(e.pointerId);
+    block.classList.add('dragging');
+
+    tlDragState = {
+      pointerId: e.pointerId,
+      block,
+      rowId,
+      mode,
+      startY: e.clientY,
+      origStart,
+      origEnd: origStart + origDur,
+      origDur,
+      curStart: origStart,
+      curEnd: origStart + origDur,
+      moved: false,
+    };
+
+    window.addEventListener('pointermove', handleTimelinePointerMove);
+    window.addEventListener('pointerup', handleTimelinePointerUp);
+    window.addEventListener('pointercancel', handleTimelinePointerUp);
+  }
+
+  function handleTimelinePointerMove(e) {
+    if (!tlDragState || e.pointerId !== tlDragState.pointerId) return;
+    const ds = tlDragState;
+    const deltaY = e.clientY - ds.startY;
+    if (!ds.moved && Math.abs(deltaY) < 4) return;
+    ds.moved = true;
+
+    const pxPerMin = TL_SLOT_PX / 30;
+    const step = e.shiftKey ? 15 : 30;
+    const minDur = step;
+    const rawDeltaMin = deltaY / pxPerMin;
+
+    let newStart = ds.origStart;
+    let newEnd = ds.origEnd;
+
+    if (ds.mode === 'move') {
+      const snappedStart = snapMin(ds.origStart + rawDeltaMin, step);
+      newStart = Math.max(TL_START_MIN, Math.min(TL_END_MIN - ds.origDur, snappedStart));
+      newEnd = newStart + ds.origDur;
+    } else if (ds.mode === 'resize-top') {
+      const snappedStart = snapMin(ds.origStart + rawDeltaMin, step);
+      newStart = Math.max(TL_START_MIN, Math.min(ds.origEnd - minDur, snappedStart));
+      newEnd = ds.origEnd;
+    } else if (ds.mode === 'resize-bottom') {
+      const snappedEnd = snapMin(ds.origEnd + rawDeltaMin, step);
+      newEnd = Math.min(TL_END_MIN, Math.max(ds.origStart + minDur, snappedEnd));
+      newStart = ds.origStart;
+    }
+
+    ds.curStart = newStart;
+    ds.curEnd = newEnd;
+
+    // Live visual preview
+    const visStart = Math.max(newStart, TL_START_MIN);
+    const visEnd = Math.min(newEnd, TL_END_MIN);
+    const top = (visStart - TL_START_MIN) * pxPerMin;
+    const height = Math.max(10, (visEnd - visStart) * pxPerMin);
+    const totalTimelinePx = (TL_END_MIN - TL_START_MIN) * pxPerMin;
+    const isCompact = height < 20;
+    const labelAbove = isCompact && (top + height + 22 > totalTimelinePx);
+
+    ds.block.style.top = `${top}px`;
+    ds.block.style.height = `${height - 1}px`;
+    ds.block.classList.toggle('compact', isCompact);
+    ds.block.classList.toggle('label-above', labelAbove);
+
+    const labelEl = ds.block.querySelector('.tl-block-label');
+    if (labelEl) {
+      const catName = ds.block.dataset.catName || '';
+      const prefix = newStart < TL_START_MIN ? '↑ ' : '';
+      const suffix = newEnd > TL_END_MIN ? ' ↓' : '';
+      const timeRange = `${minToHHMM(newStart)}–${minToHHMM(newEnd)}`;
+      labelEl.textContent = `${prefix}${catName} ${timeRange}${suffix}`;
+    }
+  }
+
+  function handleTimelinePointerUp(e) {
+    if (!tlDragState || e.pointerId !== tlDragState.pointerId) return;
+    const ds = tlDragState;
+    tlDragState = null;
+
+    window.removeEventListener('pointermove', handleTimelinePointerMove);
+    window.removeEventListener('pointerup', handleTimelinePointerUp);
+    window.removeEventListener('pointercancel', handleTimelinePointerUp);
+
+    ds.block.classList.remove('dragging');
+    try { ds.block.releasePointerCapture?.(e.pointerId); } catch (_) {}
+
+    if (ds.moved) {
+      tlSuppressClick = true;
+      setTimeout(() => { tlSuppressClick = false; }, 50);
+
+      const newStartStr = minToHHMM(ds.curStart);
+      const newDurStr = minToHoursStr(ds.curEnd - ds.curStart);
+      const changed = ds.curStart !== ds.origStart || ds.curEnd !== ds.origEnd;
+      if (changed) {
+        const row = findRow(ds.rowId);
+        if (row) {
+          row.planStart = newStartStr;
+          row.planDuration = newDurStr;
+
+          // Reflect immediately into left task table inputs
+          const tr = document.querySelector(`#taskTbody tr[data-row-id="${ds.rowId}"]`);
+          if (tr) {
+            const startInput = tr.querySelector('input[data-field="planStart"]');
+            const durInput = tr.querySelector('input[data-field="planDuration"]');
+            if (startInput) startInput.value = newStartStr;
+            if (durInput) durInput.value = newDurStr;
+            tr.classList.remove('flash');
+            void tr.offsetWidth;
+            tr.classList.add('flash');
+            setTimeout(() => tr.classList.remove('flash'), 700);
+          }
+
+          updateDayTotals();
+          renderWeeklyChart();
+          markSavingAndPersist();
+        }
+      }
+      renderTimeline();
+    }
+  }
+
+  function handleTimelineClick(e) {
+    if (tlSuppressClick) return;
+    const block = e.target.closest('.tl-block');
+    if (!block) return;
+    const rowId = block.dataset.rowId;
+    const tr = document.querySelector(`#taskTbody tr[data-row-id="${rowId}"]`);
+    if (!tr) return;
+    tr.scrollIntoView({ behavior: 'smooth', block: 'center' });
+    tr.classList.remove('flash');
+    void tr.offsetWidth;
+    tr.classList.add('flash');
+    setTimeout(() => tr.classList.remove('flash'), 1200);
+  }
+
+  /* =========================================================
+   * Rendering: Dashboard Weekly Chart (SVG)
+   * ========================================================= */
+  function collectWeeklyData(endISO) {
+    const days = [];
+    const usedCatMap = new Map();
+
+    for (let i = -6; i <= 0; i++) {
+      const iso = addDaysISO(endISO, i);
+      const disp = formatDisplayDate(iso);
+      const rows = Array.isArray(state.records[iso]) ? state.records[iso] : [];
+      let planMin = 0;
+      let actualTotalMin = 0;
+      const byCat = new Map();
+
+      rows.forEach((r) => {
+        const pd = parseDurationMin(r.planDuration);
+        if (pd !== null && pd > 0) planMin += pd;
+
+        const ad = calcActualDuration(r);
+        if (ad !== null && ad > 0) {
+          actualTotalMin += ad;
+          const cat = resolveRowCategory(r);
+          byCat.set(cat.key, (byCat.get(cat.key) || 0) + ad);
+          if (!usedCatMap.has(cat.key)) {
+            usedCatMap.set(cat.key, cat);
+          }
+        }
+      });
+
+      days.push({
+        iso,
+        short: disp.short,
+        full: disp.text,
+        dayIndex: disp.dayIndex,
+        planMin,
+        actualTotalMin,
+        byCat,
+      });
+    }
+
+    // Sort categories following state.categories order, then unregistered
+    const orderedCats = [];
+    state.categories.forEach((c) => {
+      if (usedCatMap.has(c.id)) orderedCats.push(usedCatMap.get(c.id));
+    });
+    usedCatMap.forEach((val, key) => {
+      if (!orderedCats.some((c) => c.key === key)) orderedCats.push(val);
+    });
+
+    return { days, orderedCats };
+  }
+
+  function renderWeeklyChart() {
+    const { days, orderedCats } = collectWeeklyData(selectedDate);
+    const startISO = days[0].iso;
+    const endISO = days[days.length - 1].iso;
+    document.getElementById('chartRangeLabel').textContent =
+      `対象期間：${formatDisplayDate(startISO).text} 〜 ${formatDisplayDate(endISO).text}（棒：分類別の実績所要時間／折れ線：予定所要時間の合計）`;
+
+    const weekActualMin = days.reduce((s, d) => s + d.actualTotalMin, 0);
+    const weekPlanMin = days.reduce((s, d) => s + d.planMin, 0);
+    document.getElementById('statActualWeek').textContent = `${(weekActualMin / 60).toFixed(1)}h`;
+    document.getElementById('statPlanWeek').textContent = `${(weekPlanMin / 60).toFixed(1)}h`;
+
+    // Legend
+    const legendEl = document.getElementById('chartLegend');
+    const legendParts = orderedCats.map((c) =>
+      `<span class="legend-item"><span class="legend-swatch" style="background:${c.color};"></span>${escapeHtml(c.name)}</span>`
+    );
+    legendParts.push(`<span class="legend-item"><span class="legend-line" style="background:var(--plan-line);"></span>予定合計</span>`);
+    legendEl.innerHTML = legendParts.join('');
+
+    // SVG dimensions
+    const wrap = document.getElementById('chartWrap');
+    const svg = document.getElementById('weeklyChart');
+    const W = Math.max(320, wrap.clientWidth || 800);
+    const H = 280;
+    const padL = 44;
+    const padR = 20;
+    const padT = 20;
+    const padB = 42;
+    const plotW = W - padL - padR;
+    const plotH = H - padT - padB;
+
+    const maxHoursRaw = Math.max(
+      1,
+      ...days.map((d) => Math.max(d.actualTotalMin, d.planMin) / 60)
+    );
+    const stepH = maxHoursRaw <= 4 ? 1 : maxHoursRaw <= 10 ? 2 : 4;
+    const maxH = Math.max(stepH * 2, Math.ceil(maxHoursRaw / stepH) * stepH);
+
+    const xCenter = (i) => padL + (plotW / 7) * (i + 0.5);
+    const yPos = (hours) => padT + plotH - (hours / maxH) * plotH;
+    const barW = Math.min(54, Math.max(20, (plotW / 7) * 0.52));
+
+    const out = [];
+    // Horizontal gridlines & Y labels
+    for (let h = 0; h <= maxH; h += stepH) {
+      const y = yPos(h);
+      out.push(`<line x1="${padL}" y1="${y}" x2="${W - padR}" y2="${y}" stroke="var(--line-soft)" stroke-width="1" />`);
+      out.push(`<text x="${padL - 8}" y="${y + 4}" text-anchor="end" font-size="11" fill="var(--muted)">${h}h</text>`);
+    }
+
+    // Selected date highlight background
+    const selX = xCenter(6) - (plotW / 7) / 2;
+    out.push(`<rect x="${selX}" y="${padT}" width="${plotW / 7}" height="${plotH}" fill="var(--accent-soft)" opacity="0.45" rx="6" />`);
+
+    // Stacked bars
+    days.forEach((d, i) => {
+      let accH = 0;
+      const x = xCenter(i) - barW / 2;
+      orderedCats.forEach((cat) => {
+        const min = d.byCat.get(cat.key) || 0;
+        if (min <= 0) return;
+        const hrs = min / 60;
+        const yTop = yPos(accH + hrs);
+        const yBot = yPos(accH);
+        const bh = Math.max(1, yBot - yTop);
+        out.push(`<rect x="${x}" y="${yTop}" width="${barW}" height="${bh}" fill="${cat.color}" rx="2"><title>${escapeHtml(cat.name)}: ${(hrs).toFixed(2)}h</title></rect>`);
+        accH += hrs;
+      });
+
+      // X axis label
+      const labelColor = d.dayIndex === 6 ? 'var(--sat)' : d.dayIndex === 0 ? 'var(--sun)' : 'var(--text)';
+      const fw = i === 6 ? '700' : '400';
+      out.push(`<text x="${xCenter(i)}" y="${H - 18}" text-anchor="middle" font-size="12" font-weight="${fw}" fill="${labelColor}">${escapeHtml(d.short)}</text>`);
+    });
+
+    // Plan polyline
+    const linePoints = days.map((d, i) => `${xCenter(i)},${yPos(d.planMin / 60)}`).join(' ');
+    out.push(`<polyline fill="none" stroke="var(--plan-line)" stroke-width="2.5" stroke-linejoin="round" stroke-linecap="round" points="${linePoints}" />`);
+    days.forEach((d, i) => {
+      const cx = xCenter(i);
+      const cy = yPos(d.planMin / 60);
+      out.push(`<circle cx="${cx}" cy="${cy}" r="4.2" fill="var(--surface)" stroke="var(--plan-line)" stroke-width="2.5" />`);
+    });
+
+    // Invisible hover hit columns
+    days.forEach((d, i) => {
+      const hx = padL + (plotW / 7) * i;
+      out.push(`<rect class="chart-hit" data-day-idx="${i}" x="${hx}" y="${padT}" width="${plotW / 7}" height="${plotH + padB}" fill="transparent" style="cursor:pointer;" />`);
+    });
+
+    svg.setAttribute('viewBox', `0 0 ${W} ${H}`);
+    svg.innerHTML = out.join('');
+
+    // Store data for tooltip lookup
+    svg._weeklyData = { days, orderedCats };
+  }
+
+  function handleChartPointer(e) {
+    const svg = document.getElementById('weeklyChart');
+    const tooltip = document.getElementById('chartTooltip');
+    const hit = e.target.closest('.chart-hit');
+    if (!hit || !svg._weeklyData) {
+      tooltip.hidden = true;
+      return;
+    }
+    const idx = Number(hit.dataset.dayIdx);
+    const { days, orderedCats } = svg._weeklyData;
+    const d = days[idx];
+    if (!d) return;
+
+    const lines = [`<div class="chart-tooltip-date">${escapeHtml(d.full)}</div>`];
+    let hasCat = false;
+    orderedCats.forEach((c) => {
+      const min = d.byCat.get(c.key) || 0;
+      if (min <= 0) return;
+      hasCat = true;
+      lines.push(`
+        <div class="chart-tooltip-row">
+          <span class="chart-tooltip-label"><span class="legend-swatch" style="background:${c.color};"></span>${escapeHtml(c.name)}</span>
+          <span>${(min / 60).toFixed(2)}h</span>
+        </div>
+      `);
+    });
+    if (!hasCat) {
+      lines.push(`<div class="chart-tooltip-row"><span class="muted">実績なし</span><span>0.00h</span></div>`);
+    }
+    lines.push(`
+      <div class="chart-tooltip-row chart-tooltip-total">
+        <span>実績合計</span>
+        <span>${(d.actualTotalMin / 60).toFixed(2)}h</span>
+      </div>
+      <div class="chart-tooltip-row">
+        <span class="chart-tooltip-label"><span class="legend-swatch" style="background:var(--plan-line);border-radius:50%;"></span>予定合計</span>
+        <span>${(d.planMin / 60).toFixed(2)}h</span>
+      </div>
+    `);
+    tooltip.innerHTML = lines.join('');
+    tooltip.hidden = false;
+
+    const wrapRect = document.getElementById('chartWrap').getBoundingClientRect();
+    let left = e.clientX - wrapRect.left + 14;
+    let top = e.clientY - wrapRect.top - 14;
+    if (left + 210 > wrapRect.width) left = Math.max(4, e.clientX - wrapRect.left - 210);
+    if (top < 0) top = 6;
+    if (top + tooltip.offsetHeight > wrapRect.height) top = Math.max(4, wrapRect.height - tooltip.offsetHeight - 4);
+    tooltip.style.left = `${left}px`;
+    tooltip.style.top = `${top}px`;
+  }
+
+  /* =========================================================
+   * CSV Generation & Weekly Auto-Export
+   * ========================================================= */
+  function csvField(v) {
+    return `"${String(v ?? '').replace(/"/g, '""')}"`;
+  }
+
+  function buildCsvForRange(startISO, endISO) {
+    const header = ['日付', '曜日', '分類', '詳細', '予定開始', '予定所要時間(h)', '実績開始', '実績終了', '実績所要時間(h)'];
+    const lines = [header.map(csvField).join(',')];
+    let rowCount = 0;
+
+    let cur = startISO;
+    let guard = 0;
+    while (cur <= endISO && guard < 3660) {
+      guard++;
+      const rows = Array.isArray(state.records[cur]) ? state.records[cur] : [];
+      const disp = formatDisplayDate(cur);
+      rows.forEach((r) => {
+        if (isRowEmpty(r)) return;
+        const catInfo = resolveRowCategory(r);
+        const catLabel = (r.categoryId || (r.categoryName && r.categoryName.trim())) ? catInfo.name : '';
+        const pdMin = parseDurationMin(r.planDuration);
+        const pdStr = pdMin === null ? '' : minToHoursStr(pdMin);
+        const ad = calcActualDuration(r);
+        const adStr = ad === null ? '' : minToHoursStr(ad);
+        lines.push([
+          cur,
+          disp.weekday,
+          catLabel,
+          r.detail || '',
+          r.planStart || '',
+          pdStr,
+          r.actualStart || '',
+          r.actualEnd || '',
+          adStr,
+        ].map(csvField).join(','));
+        rowCount++;
+      });
+      cur = addDaysISO(cur, 1);
+    }
+
+    const bom = '\uFEFF';
+    return { content: bom + lines.join('\r\n') + '\r\n', rowCount };
+  }
+
+  function getLastCompletedWeekRange() {
+    const thisMon = getMondayISO(todayISO());
+    const lastSun = addDaysISO(thisMon, -1);
+    const lastMon = addDaysISO(lastSun, -6);
+    return { start: lastMon, end: lastSun };
+  }
+
+  async function checkWeeklyAutoExport() {
+    const { start, end } = getLastCompletedWeekRange();
+    if (state.meta.lastExportedWeekEnd && state.meta.lastExportedWeekEnd >= end) return;
+
+    const { content, rowCount } = buildCsvForRange(start, end);
+    if (rowCount === 0) return;
+
+    const filename = `Dashboard_${start}_${end}.csv`;
+    pendingWeekly = { start, end, filename, content };
+
+    // Try silent save if directory handle already has granted permission
+    if (dirHandle) {
+      const ok = await writeCsvToFolder(filename, content, false);
+      if (ok) {
+        state.meta.lastExportedWeekEnd = end;
+        state.meta.lastWeeklyExportAt = new Date().toLocaleString('ja-JP');
+        persistState();
+        pendingWeekly = null;
+        showToast(`先週分（${start}〜${end}）を自動出力しました：${filename}`, 'ok');
+        return;
+      }
+    }
+
+    // Show notice banner for 1-click export
+    document.getElementById('weeklyNoticeText').textContent =
+      `先週分（${start}〜${end} / ${rowCount}件）の週次CSVが未出力です（${filename}）。`;
+    document.getElementById('weeklyNotice').hidden = false;
+  }
+
+  function updateFolderUI() {
+    const label = state.meta.folderName
+      ? `${state.meta.folderName}${dirHandle ? '（接続済み）' : '（要再選択）'}`
+      : '未設定';
+    document.getElementById('folderStatusText').textContent = label;
+    document.getElementById('clearFolderBtn').disabled = !state.meta.folderName && !dirHandle;
+
+    const box = document.getElementById('weeklyStatusBox');
+    const lastWeek = state.meta.lastExportedWeekEnd
+      ? `${addDaysISO(state.meta.lastExportedWeekEnd, -6)} 〜 ${state.meta.lastExportedWeekEnd}`
+      : 'まだ出力されていません';
+    const lastAt = state.meta.lastWeeklyExportAt || '—';
+    box.innerHTML =
+      `出力先フォルダ：<strong>${escapeHtml(label)}</strong><br>` +
+      `最終出力済みの週（月〜日）：<strong>${escapeHtml(lastWeek)}</strong><br>` +
+      `最終自動出力日時：<strong>${escapeHtml(lastAt)}</strong><br>` +
+      `<span class="muted">起動時に、完了済みの先週分が未出力であれば自動で保存を試みます（ファイル名：<code>Dashboard_yyyy-MM-dd_yyyy-MM-dd.csv</code>）。</span>`;
+  }
+
+  /* =========================================================
+   * Settings Modal: Category Management
+   * ========================================================= */
+  function renderCategoryList() {
+    const listEl = document.getElementById('catList');
+    listEl.innerHTML = state.categories.map((cat, idx) => `
+      <div class="cat-item ${cat.active ? '' : 'inactive'}" data-cat-id="${cat.id}">
+        <input type="color" class="color-picker" data-cat-action="color" value="${cat.color}" title="色を変更">
+        <input type="text" class="text-input" data-cat-action="name" value="${escapeHtml(cat.name)}" maxlength="30">
+        <button type="button" class="btn icon" data-cat-action="up" ${idx === 0 ? 'disabled' : ''} title="上へ">↑</button>
+        <button type="button" class="btn icon" data-cat-action="down" ${idx === state.categories.length - 1 ? 'disabled' : ''} title="下へ">↓</button>
+        <button type="button" class="btn small ${cat.active ? 'danger' : ''}" data-cat-action="toggle">${cat.active ? '無効化' : '再開'}</button>
+      </div>
+    `).join('');
+  }
+
+  function handleCategoryListEvent(e) {
+    const item = e.target.closest('.cat-item');
+    if (!item) return;
+    const catId = item.dataset.catId;
+    const idx = state.categories.findIndex((c) => c.id === catId);
+    if (idx === -1) return;
+    const cat = state.categories[idx];
+    const action = e.target.dataset.catAction;
+
+    if (e.type === 'change' && action === 'color') {
+      cat.color = e.target.value;
+    } else if (e.type === 'change' && action === 'name') {
+      const next = e.target.value.trim();
+      if (!next) {
+        e.target.value = cat.name;
+        return;
+      }
+      if (state.categories.some((c, i) => i !== idx && c.name === next)) {
+        showToast('同じ名前の分類が既に存在します', 'err');
+        e.target.value = cat.name;
+        return;
+      }
+      cat.name = next;
+    } else if (e.type === 'click') {
+      if (action === 'up' && idx > 0) {
+        [state.categories[idx - 1], state.categories[idx]] = [state.categories[idx], state.categories[idx - 1]];
+        renderCategoryList();
+      } else if (action === 'down' && idx < state.categories.length - 1) {
+        [state.categories[idx + 1], state.categories[idx]] = [state.categories[idx], state.categories[idx + 1]];
+        renderCategoryList();
+      } else if (action === 'toggle') {
+        cat.active = !cat.active;
+        renderCategoryList();
+      } else {
+        return;
+      }
+    } else {
+      return;
+    }
+
+    updateCategoryDatalist();
+    renderTaskTable();
+    renderTimeline();
+    renderWeeklyChart();
+    markSavingAndPersist();
+  }
+
+  function addCategory() {
+    const nameEl = document.getElementById('newCatName');
+    const colorEl = document.getElementById('newCatColor');
+    const name = nameEl.value.trim();
+    if (!name) {
+      showToast('分類名を入力してください', 'err');
+      return;
+    }
+    if (state.categories.some((c) => c.name === name)) {
+      showToast('同じ名前の分類が既に存在します', 'err');
+      return;
+    }
+    state.categories.push({
+      id: uid('cat'),
+      name,
+      color: colorEl.value,
+      active: true,
+    });
+    nameEl.value = '';
+    updateCategoryDatalist();
+    renderCategoryList();
+    markSavingAndPersist();
+    showToast(`分類「${name}」を追加しました`, 'ok');
+  }
+
+  /* =========================================================
+   * Navigation & Refresh
+   * ========================================================= */
+  function setSelectedDate(iso) {
+    if (!iso || !/^\d{4}-\d{2}-\d{2}$/.test(iso)) return;
+    selectedDate = iso;
+    renderDateNav();
+    renderTaskTable();
+    renderTimeline();
+    renderWeeklyChart();
+  }
+
+  function openModal(id) {
+    if (id === 'settingsModal') {
+      renderCategoryList();
+      updateFolderUI();
+    } else if (id === 'csvModal') {
+      document.getElementById('csvStart').value = getMondayISO(selectedDate);
+      document.getElementById('csvEnd').value = selectedDate;
+      updateFolderUI();
+    }
+    document.getElementById(id).hidden = false;
+  }
+
+  function closeModal(id) {
+    document.getElementById(id).hidden = true;
+  }
+
+  /* =========================================================
+   * Bind Events & Init
+   * ========================================================= */
+  function bindEvents() {
+    // Top bar
+    document.getElementById('todayBtn').addEventListener('click', () => setSelectedDate(todayISO()));
+    document.getElementById('csvBtn').addEventListener('click', () => openModal('csvModal'));
+    document.getElementById('settingsBtn').addEventListener('click', () => openModal('settingsModal'));
+
+    // Date navigation
+    document.getElementById('prevDayBtn').addEventListener('click', () => setSelectedDate(addDaysISO(selectedDate, -1)));
+    document.getElementById('nextDayBtn').addEventListener('click', () => setSelectedDate(addDaysISO(selectedDate, 1)));
+    document.getElementById('datePicker').addEventListener('change', (e) => {
+      if (e.target.value) setSelectedDate(e.target.value);
+    });
+
+    // Task table
+    const tbody = document.getElementById('taskTbody');
+    tbody.addEventListener('input', handleTableInput);
+    tbody.addEventListener('change', handleTableChange);
+    tbody.addEventListener('click', handleTableClick);
+
+    // Custom combobox dropdown bindings
+    tbody.addEventListener('focusin', (e) => {
+      const input = e.target;
+      if (input instanceof HTMLInputElement && (input.dataset.field === 'cat' || input.dataset.field === 'planStart' || input.dataset.field === 'planDuration')) {
+        openComboMenu(input);
+      }
+    });
+    tbody.addEventListener('click', (e) => {
+      const input = e.target;
+      if (input instanceof HTMLInputElement && (input.dataset.field === 'cat' || input.dataset.field === 'planStart' || input.dataset.field === 'planDuration')) {
+        openComboMenu(input);
+      }
+    });
+    tbody.addEventListener('keydown', (e) => {
+      if (!comboState.input || e.target !== comboState.input) return;
+      if (e.key === 'ArrowDown') {
+        e.preventDefault();
+        comboState.activeIdx = Math.min(comboState.items.length - 1, comboState.activeIdx + 1);
+        updateComboActiveVisual();
+      } else if (e.key === 'ArrowUp') {
+        e.preventDefault();
+        comboState.activeIdx = Math.max(0, comboState.activeIdx - 1);
+        updateComboActiveVisual();
+      } else if (e.key === 'Enter' && comboState.activeIdx >= 0) {
+        e.preventDefault();
+        selectComboItem(comboState.activeIdx);
+      } else if (e.key === 'Escape') {
+        closeComboMenu();
+      }
+    });
+    document.getElementById('comboMenu').addEventListener('pointerdown', (e) => {
+      const item = e.target.closest('.combo-item');
+      if (!item) return;
+      e.preventDefault();
+      selectComboItem(Number(item.dataset.idx));
+    });
+    document.addEventListener('pointerdown', (e) => {
+      if (!comboState.input) return;
+      if (e.target === comboState.input || e.target.closest('#comboMenu')) return;
+      closeComboMenu();
+    });
+    window.addEventListener('scroll', (e) => {
+      if (e.target && e.target.id === 'comboMenu') return;
+      closeComboMenu();
+    }, true);
+    window.addEventListener('resize', closeComboMenu);
+    document.getElementById('addRowBtn').addEventListener('click', () => {
+      const rows = ensureRowsForDate(selectedDate);
+      rows.push(createEmptyRow());
+      markSavingAndPersist();
+      renderTaskTable();
+    });
+
+    // Timeline
+    const tlEventsEl = document.getElementById('timelineEvents');
+    tlEventsEl.addEventListener('pointerdown', handleTimelinePointerDown);
+    tlEventsEl.addEventListener('click', handleTimelineClick);
+
+    // Chart hover/click
+    const chartSvg = document.getElementById('weeklyChart');
+    chartSvg.addEventListener('pointermove', handleChartPointer);
+    chartSvg.addEventListener('pointerleave', () => {
+      document.getElementById('chartTooltip').hidden = true;
+    });
+    window.addEventListener('resize', () => renderWeeklyChart());
+
+    // Modals close
+    document.querySelectorAll('[data-close]').forEach((btn) => {
+      btn.addEventListener('click', () => closeModal(btn.dataset.close));
+    });
+    document.querySelectorAll('.modal-backdrop').forEach((bd) => {
+      bd.addEventListener('click', (e) => {
+        if (e.target === bd) bd.hidden = true;
+      });
+    });
+
+    // Settings
+    document.getElementById('themeDarkBtn').addEventListener('click', () => {
+      applyTheme('dark');
+      markSavingAndPersist();
+    });
+    document.getElementById('themeLightBtn').addEventListener('click', () => {
+      applyTheme('light');
+      markSavingAndPersist();
+    });
+    document.getElementById('addCatBtn').addEventListener('click', addCategory);
+    document.getElementById('newCatName').addEventListener('keydown', (e) => {
+      if (e.key === 'Enter') { e.preventDefault(); addCategory(); }
+    });
+    const catList = document.getElementById('catList');
+    catList.addEventListener('change', handleCategoryListEvent);
+    catList.addEventListener('click', handleCategoryListEvent);
+
+    document.getElementById('pickFolderBtn').addEventListener('click', pickExportFolder);
+    document.getElementById('csvPickFolderBtn').addEventListener('click', pickExportFolder);
+    document.getElementById('clearFolderBtn').addEventListener('click', clearDirHandle);
+
+    // Backup export/import
+    document.getElementById('backupExportBtn').addEventListener('click', () => {
+      const filename = `Dashboard_backup_${nowTimestampFile()}.json`;
+      downloadBlob(filename, JSON.stringify(state, null, 2), 'application/json;charset=utf-8;');
+      showToast(`バックアップを保存しました：${filename}`, 'ok');
+    });
+    document.getElementById('backupImportInput').addEventListener('change', async (e) => {
+      const file = e.target.files?.[0];
+      if (!file) return;
+      try {
+        const text = await file.text();
+        const imported = JSON.parse(text);
+        if (!imported || typeof imported !== 'object' || !imported.records || !imported.categories) {
+          throw new Error('Invalid format');
+        }
+        if (!confirm('現在のデータをバックアップファイルの内容で上書きします。よろしいですか？')) {
+          e.target.value = '';
+          return;
+        }
+        state = {
+          version: 2,
+          theme: imported.theme === 'light' ? 'light' : 'dark',
+          categories: imported.categories,
+          records: imported.records,
+          meta: imported.meta || { lastExportedWeekEnd: '', lastWeeklyExportAt: '', folderName: '' },
+        };
+        persistState();
+        applyTheme(state.theme);
+        updateCategoryDatalist();
+        renderTaskTable();
+        renderTimeline();
+        renderWeeklyChart();
+        renderCategoryList();
+        updateFolderUI();
+        showToast('バックアップから復元しました', 'ok');
+      } catch (err) {
+        console.error(err);
+        showToast('JSONファイルの読み込みに失敗しました', 'err');
+      } finally {
+        e.target.value = '';
+      }
+    });
+
+    // CSV modal actions
+    document.getElementById('csvDownloadBtn').addEventListener('click', () => {
+      const s = document.getElementById('csvStart').value;
+      const eDate = document.getElementById('csvEnd').value;
+      if (!s || !eDate || s > eDate) {
+        showToast('開始日と終了日を正しく指定してください', 'err');
+        return;
+      }
+      const { content, rowCount } = buildCsvForRange(s, eDate);
+      const filename = `Dashboard_手動_${s}_${eDate}_出力${nowTimestampFile()}.csv`;
+      downloadBlob(filename, content);
+      showToast(`CSVをダウンロードしました（${rowCount}件）`, 'ok');
+    });
+    document.getElementById('csvSaveFolderBtn').addEventListener('click', async () => {
+      const s = document.getElementById('csvStart').value;
+      const eDate = document.getElementById('csvEnd').value;
+      if (!s || !eDate || s > eDate) {
+        showToast('開始日と終了日を正しく指定してください', 'err');
+        return;
+      }
+      const { content, rowCount } = buildCsvForRange(s, eDate);
+      const filename = `Dashboard_手動_${s}_${eDate}_出力${nowTimestampFile()}.csv`;
+      const ok = await writeCsvToFolder(filename, content, true);
+      if (ok) {
+        showToast(`フォルダへ保存しました：${filename}（${rowCount}件）`, 'ok');
+      } else {
+        showToast('フォルダ保存ができなかったため通常ダウンロードします');
+        downloadBlob(filename, content);
+      }
+    });
+
+    // Weekly notice actions
+    document.getElementById('weeklySaveFolderBtn').addEventListener('click', async () => {
+      if (!pendingWeekly) return;
+      const ok = await writeCsvToFolder(pendingWeekly.filename, pendingWeekly.content, true);
+      if (ok) {
+        state.meta.lastExportedWeekEnd = pendingWeekly.end;
+        state.meta.lastWeeklyExportAt = new Date().toLocaleString('ja-JP');
+        persistState();
+        showToast(`先週分をフォルダへ保存しました：${pendingWeekly.filename}`, 'ok');
+        pendingWeekly = null;
+        document.getElementById('weeklyNotice').hidden = true;
+      } else {
+        showToast('フォルダ保存ができなかったため、通常ダウンロードをお試しください', 'err');
+      }
+    });
+    document.getElementById('weeklyDownloadBtn').addEventListener('click', () => {
+      if (!pendingWeekly) return;
+      downloadBlob(pendingWeekly.filename, pendingWeekly.content);
+      state.meta.lastExportedWeekEnd = pendingWeekly.end;
+      state.meta.lastWeeklyExportAt = new Date().toLocaleString('ja-JP');
+      persistState();
+      showToast(`先週分をダウンロードしました：${pendingWeekly.filename}`, 'ok');
+      pendingWeekly = null;
+      document.getElementById('weeklyNotice').hidden = true;
+    });
+    document.getElementById('weeklyDismissBtn').addEventListener('click', () => {
+      document.getElementById('weeklyNotice').hidden = true;
+    });
+
+    // Detect date rollover (midnight or sleep/tab wake) and refresh now-line
+    function checkDateRollover() {
+      const currentToday = todayISO();
+      if (currentToday !== lastKnownToday) {
+        const wasViewingToday = (selectedDate === lastKnownToday);
+        lastKnownToday = currentToday;
+        if (wasViewingToday) {
+          setSelectedDate(currentToday);
+          showToast(`日付が変わりました（${formatDisplayDate(currentToday).text} の予定・記録を表示しています）`, 'ok');
+        } else {
+          renderDateNav();
+          renderTimeline();
+        }
+        checkWeeklyAutoExport();
+      } else if (selectedDate === currentToday) {
+        renderTimeline();
+      }
+    }
+
+    setInterval(checkDateRollover, 60 * 1000);
+    document.addEventListener('visibilitychange', () => {
+      if (!document.hidden) checkDateRollover();
+    });
+  }
+
+  async function init() {
+    applyTheme(state.theme);
+    populateStaticDatalists();
+    updateCategoryDatalist();
+    buildTimelineGridOnce();
+    bindEvents();
+    setSelectedDate(selectedDate);
+    document.getElementById('saveStatus').textContent = `準備完了`;
+
+    // Try restoring persisted File System Access handle
+    dirHandle = await loadDirHandle();
+    if (dirHandle && !state.meta.folderName) {
+      state.meta.folderName = dirHandle.name || '選択済みフォルダ';
+    }
+    updateFolderUI();
+    await checkWeeklyAutoExport();
+  }
+
+  init();
+})();
+</script>
+</body>
+</html>
