@@ -3,7 +3,16 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="dark light">
 <title>Dashboard</title>
+<script>
+try {
+  var __raw = localStorage.getItem('dashboard_app_state_v1');
+  if (__raw && JSON.parse(__raw).theme === 'light') {
+    document.documentElement.setAttribute('data-theme', 'light');
+  }
+} catch (_) {}
+</script>
 <style>
 :root {
   color-scheme: light;
@@ -72,6 +81,7 @@ button { cursor: pointer; }
   justify-content: space-between;
   gap: 12px;
   padding: 10px 20px;
+  background: var(--bg);
   background: color-mix(in srgb, var(--bg) 92%, transparent);
   backdrop-filter: blur(8px);
   -webkit-backdrop-filter: blur(8px);
@@ -84,11 +94,29 @@ button { cursor: pointer; }
   min-width: 0;
   flex-wrap: wrap;
 }
+.bar-title {
+  display: flex;
+  align-items: baseline;
+  flex-wrap: wrap;
+  gap: 2px 10px;
+  min-width: 0;
+}
 .bar h1 {
   margin: 0;
   font-size: 18px;
   font-weight: 700;
   letter-spacing: 0.01em;
+  white-space: nowrap;
+}
+.build-info {
+  display: inline-flex;
+  flex-wrap: wrap;
+  gap: 0 10px;
+  font-size: 11.5px;
+  color: var(--muted);
+  font-variant-numeric: tabular-nums;
+}
+.build-info span {
   white-space: nowrap;
 }
 .save-status {
@@ -927,8 +955,11 @@ table.task-table {
 
 <header class="bar">
   <div class="bar-left">
-    <h1>Dashboard</h1>
-    <span id="saveStatus" class="save-status">読み込み中…</span>
+    <div class="bar-title">
+      <h1>Dashboard</h1>
+      <span class="build-info" id="buildInfo"><span>dashboard-v0.2</span><span>LastUpdate: 2026-12-19 19:45</span></span>
+    </div>
+    <span id="saveStatus" class="save-status" role="status" aria-live="polite">読み込み中…</span>
   </div>
   <div class="bar-actions">
     <button type="button" class="btn" id="todayBtn">今日</button>
@@ -955,7 +986,7 @@ table.task-table {
     <div class="date-nav">
       <button type="button" class="date-nav-btn" id="prevDayBtn" aria-label="前日">◄</button>
       <div class="date-input-wrap">
-        <input type="date" id="datePicker" class="date-input" aria-label="日付を選択">
+        <input type="date" id="datePicker" class="date-input" min="2000-01-01" max="2099-12-31" aria-label="日付を選択">
       </div>
       <button type="button" class="date-nav-btn" id="nextDayBtn" aria-label="翌日">►</button>
       <span id="dateDisplay" class="date-display"></span>
@@ -1049,11 +1080,6 @@ table.task-table {
     </div>
   </section>
 </main>
-
-<!-- Datalists for input suggestions -->
-<datalist id="categoryOptions"></datalist>
-<datalist id="timeOptions"></datalist>
-<datalist id="durationOptions"></datalist>
 
 <!-- Settings Modal -->
 <div class="modal-backdrop" id="settingsModal" hidden>
@@ -1162,7 +1188,7 @@ table.task-table {
 </div>
 
 <div id="comboMenu" class="combo-menu" role="listbox" hidden></div>
-<div class="toast" id="toast" hidden></div>
+<div class="toast" id="toast" role="status" aria-live="polite" hidden></div>
 
 <script>
 (() => {
@@ -1221,7 +1247,11 @@ table.task-table {
 
   function nowTimestampFile() {
     const n = new Date();
-    return `${n.getFullYear()}-${pad2(n.getMonth() + 1)}-${pad2(n.getDate())}-${pad2(n.getHours())}${pad2(n.getMinutes())}`;
+    return `${n.getFullYear()}-${pad2(n.getMonth() + 1)}-${pad2(n.getDate())}-${pad2(n.getHours())}${pad2(n.getMinutes())}${pad2(n.getSeconds())}`;
+  }
+
+  function sanitizeFilename(name) {
+    return String(name || 'Dashboard.csv').replace(/[\\/:*?"<>|]/g, '_');
   }
 
   function formatDisplayDate(iso) {
@@ -1276,13 +1306,33 @@ table.task-table {
     });
     if (!norm) return null;
     const hours = Number(norm);
-    if (!Number.isFinite(hours) || hours < 0) return null;
+    if (!Number.isFinite(hours) || hours < 0 || hours > 24) return null;
     return Math.round(hours * 60);
   }
 
   function minToHHMM(min) {
-    const clamped = Math.max(0, Math.min(24 * 60, min));
-    return `${pad2(Math.floor(clamped / 60))}:${pad2(clamped % 60)}`;
+    const safe = Math.max(0, Math.round(min));
+    return `${pad2(Math.floor(safe / 60))}:${pad2(safe % 60)}`;
+  }
+
+  function sanitizeColor(c, fallback = UNREG_COLOR) {
+    return typeof c === 'string' && /^#[0-9a-fA-F]{6}$/.test(c.trim()) ? c.trim() : fallback;
+  }
+
+  const UNREG_PALETTE = ['#6c8ebf', '#b87a9c', '#7a9e7e', '#b58d5c', '#7e7ab5', '#5d9aa8'];
+  function hashColorForUnreg(name) {
+    let h = 0;
+    for (let i = 0; i < name.length; i++) h = ((h << 5) - h + name.charCodeAt(i)) | 0;
+    return UNREG_PALETTE[Math.abs(h) % UNREG_PALETTE.length];
+  }
+
+  function isValidISODate(s) {
+    return typeof s === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(s);
+  }
+
+  function formatNowFixed() {
+    const n = new Date();
+    return `${n.getFullYear()}-${pad2(n.getMonth() + 1)}-${pad2(n.getDate())} ${pad2(n.getHours())}:${pad2(n.getMinutes())}`;
   }
 
   function calcActualDuration(row) {
@@ -1344,43 +1394,94 @@ table.task-table {
     };
   }
 
+  function normalizeAndMigrateState(parsed) {
+    if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) {
+      return createDefaultState();
+    }
+    const loadedVersion = Number(parsed.version || 1);
+    const categories = Array.isArray(parsed.categories) && parsed.categories.length
+      ? parsed.categories
+          .filter((c) => c && typeof c === 'object' && typeof c.name === 'string' && c.name.trim())
+          .map((c, i) => ({
+            id: (typeof c.id === 'string' && c.id.trim()) ? c.id.trim() : uid(`cat${i}`),
+            name: c.name.trim().slice(0, 30),
+            color: sanitizeColor(c.color, '#3987e5'),
+            active: c.active !== false,
+          }))
+      : DEFAULT_CATEGORIES.map((c) => ({ ...c }));
+    const safeCategories = categories.length ? categories : DEFAULT_CATEGORIES.map((c) => ({ ...c }));
+
+    const rawRecords = (parsed.records && typeof parsed.records === 'object' && !Array.isArray(parsed.records))
+      ? parsed.records
+      : {};
+    const records = {};
+    Object.keys(rawRecords).forEach((dateKey) => {
+      if (!isValidISODate(dateKey)) return;
+      const rows = rawRecords[dateKey];
+      if (!Array.isArray(rows)) return;
+      const seenIds = new Set();
+      const cleanedRows = rows
+        .filter((r) => r && typeof r === 'object')
+        .map((r) => {
+          let rowId = (typeof r.id === 'string' && r.id.trim()) ? r.id.trim() : uid('row');
+          if (seenIds.has(rowId)) rowId = uid('row');
+          seenIds.add(rowId);
+
+          let planDur = (r.planDuration !== undefined && r.planDuration !== null) ? String(r.planDuration).trim() : '';
+          if (loadedVersion < 2 && planDur !== '') {
+            const mins = Number(planDur);
+            if (Number.isFinite(mins) && mins > 0) {
+              planDur = minToHoursStr(mins);
+            }
+          }
+          return {
+            id: rowId,
+            categoryId: typeof r.categoryId === 'string' ? r.categoryId : '',
+            categoryName: typeof r.categoryName === 'string' ? r.categoryName : '',
+            detail: typeof r.detail === 'string' ? r.detail : '',
+            planStart: typeof r.planStart === 'string' ? r.planStart : '',
+            planDuration: planDur,
+            actualStart: typeof r.actualStart === 'string' ? r.actualStart : '',
+            actualEnd: typeof r.actualEnd === 'string' ? r.actualEnd : '',
+          };
+        });
+      if (cleanedRows.some((r) => !isRowEmpty(r))) {
+        records[dateKey] = cleanedRows;
+      }
+    });
+
+    const rawMeta = (parsed.meta && typeof parsed.meta === 'object') ? parsed.meta : {};
+    return {
+      version: 2,
+      theme: parsed.theme === 'light' ? 'light' : 'dark',
+      categories: safeCategories,
+      records,
+      meta: {
+        lastExportedWeekEnd: isValidISODate(rawMeta.lastExportedWeekEnd) ? rawMeta.lastExportedWeekEnd : '',
+        lastWeeklyExportAt: typeof rawMeta.lastWeeklyExportAt === 'string' ? rawMeta.lastWeeklyExportAt : '',
+        folderName: typeof rawMeta.folderName === 'string' ? rawMeta.folderName : '',
+        lastBackupAt: typeof rawMeta.lastBackupAt === 'string' ? rawMeta.lastBackupAt : '',
+      },
+    };
+  }
+
+  let corruptBackupKey = '';
+
   function loadState() {
+    let raw = null;
     try {
-      const raw = localStorage.getItem(STORAGE_KEY);
+      raw = localStorage.getItem(STORAGE_KEY);
       if (!raw) return createDefaultState();
       const parsed = JSON.parse(raw);
-      if (!parsed || typeof parsed !== 'object') return createDefaultState();
-      const loadedVersion = Number(parsed.version || 1);
-      const records = parsed.records && typeof parsed.records === 'object' ? parsed.records : {};
-      // Migrate v1 planDuration from minutes to hours
-      if (loadedVersion < 2) {
-        Object.keys(records).forEach((dateKey) => {
-          const rows = records[dateKey];
-          if (!Array.isArray(rows)) return;
-          rows.forEach((r) => {
-            if (!r || r.planDuration === '' || r.planDuration === null || r.planDuration === undefined) return;
-            const mins = Number(r.planDuration);
-            if (Number.isFinite(mins) && mins > 0) {
-              r.planDuration = minToHoursStr(mins);
-            }
-          });
-        });
-      }
-      return {
-        version: 2,
-        theme: parsed.theme === 'light' ? 'light' : 'dark',
-        categories: Array.isArray(parsed.categories) && parsed.categories.length
-          ? parsed.categories
-          : DEFAULT_CATEGORIES.map((c) => ({ ...c })),
-        records,
-        meta: {
-          lastExportedWeekEnd: parsed.meta?.lastExportedWeekEnd || '',
-          lastWeeklyExportAt: parsed.meta?.lastWeeklyExportAt || '',
-          folderName: parsed.meta?.folderName || '',
-        },
-      };
+      return normalizeAndMigrateState(parsed);
     } catch (e) {
       console.error('Failed to load state:', e);
+      if (raw) {
+        try {
+          corruptBackupKey = `${STORAGE_KEY}_corrupt_${Date.now()}`;
+          localStorage.setItem(corruptBackupKey, raw);
+        } catch (_) {}
+      }
       return createDefaultState();
     }
   }
@@ -1389,31 +1490,70 @@ table.task-table {
   let lastKnownToday = todayISO();
   let selectedDate = lastKnownToday;
   let dirHandle = null;
-  let pendingWeekly = null; // { start, end, filename, csv }
+  let dirHandlePersisted = false;
+  let pendingWeeklyList = []; // [{ start, end, filename, content, rowCount }]
   let saveTimer = null;
 
+  function buildSerializableState() {
+    const compactedRecords = {};
+    Object.keys(state.records).forEach((dateKey) => {
+      if (!isValidISODate(dateKey)) return;
+      const rows = state.records[dateKey];
+      if (!Array.isArray(rows)) return;
+      if (rows.some((r) => !isRowEmpty(r))) {
+        compactedRecords[dateKey] = rows;
+      }
+    });
+    return {
+      version: 2,
+      theme: state.theme,
+      categories: state.categories,
+      records: compactedRecords,
+      meta: state.meta,
+    };
+  }
+
   function persistState() {
+    if (saveTimer) {
+      clearTimeout(saveTimer);
+      saveTimer = null;
+    }
     try {
-      localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+      localStorage.setItem(STORAGE_KEY, JSON.stringify(buildSerializableState()));
       const el = document.getElementById('saveStatus');
-      el.textContent = `保存済み ${nowHHMM()}`;
-      el.className = 'save-status saved';
+      if (el) {
+        el.textContent = `保存済み ${nowHHMM()}`;
+        el.className = 'save-status saved';
+      }
+      return true;
     } catch (e) {
       console.error('Failed to save state:', e);
       const el = document.getElementById('saveStatus');
-      el.textContent = '保存エラー';
-      el.className = 'save-status';
+      if (el) {
+        el.textContent = '保存エラー';
+        el.className = 'save-status';
+      }
+      showToast('データの保存に失敗しました（容量上限等）。JSONバックアップを取得してください。', 'err');
+      return false;
     }
   }
 
   function markSavingAndPersist() {
     const el = document.getElementById('saveStatus');
-    el.textContent = '保存中…';
-    el.className = 'save-status saving';
+    if (el) {
+      el.textContent = '保存中…';
+      el.className = 'save-status saving';
+    }
     if (saveTimer) clearTimeout(saveTimer);
     saveTimer = setTimeout(() => {
       persistState();
     }, 60);
+  }
+
+  function flushPendingSave() {
+    if (saveTimer) {
+      persistState();
+    }
   }
 
   function ensureRowsForDate(iso) {
@@ -1440,13 +1580,13 @@ table.task-table {
   function resolveRowCategory(row) {
     if (row.categoryId) {
       const cat = getCategoryById(row.categoryId);
-      if (cat) return { key: cat.id, name: cat.name, color: cat.color, registered: true };
+      if (cat) return { key: cat.id, name: cat.name, color: sanitizeColor(cat.color, '#3987e5'), registered: true };
     }
     const raw = (row.categoryName || '').trim();
     if (raw) {
       const match = getCategoryByName(raw);
-      if (match) return { key: match.id, name: match.name, color: match.color, registered: true };
-      return { key: `unreg:${raw}`, name: raw, color: UNREG_COLOR, registered: false };
+      if (match) return { key: match.id, name: match.name, color: sanitizeColor(match.color, '#3987e5'), registered: true };
+      return { key: `unreg:${raw}`, name: raw, color: hashColorForUnreg(raw), registered: false };
     }
     return { key: 'none', name: '未分類', color: UNREG_COLOR, registered: false };
   }
@@ -1482,8 +1622,10 @@ table.task-table {
         tx.onerror = () => reject(tx.error);
       });
       db.close();
+      return true;
     } catch (e) {
       console.warn('Could not persist directory handle:', e);
+      return false;
     }
   }
 
@@ -1505,6 +1647,7 @@ table.task-table {
 
   async function clearDirHandle() {
     dirHandle = null;
+    dirHandlePersisted = false;
     state.meta.folderName = '';
     persistState();
     try {
@@ -1519,54 +1662,73 @@ table.task-table {
     } catch (e) {
       // ignore
     }
-    updateFolderUI();
+    await updateFolderUI();
     showToast('出力先フォルダの登録を解除しました');
   }
 
   async function pickExportFolder() {
     if (typeof window.showDirectoryPicker !== 'function') {
       showToast('この環境ではフォルダ選択（File System Access API）が利用できません。通常ダウンロードをご利用ください。', 'err');
-      return false;
+      return { ok: false, cancelled: false };
     }
     try {
       const handle = await window.showDirectoryPicker({ mode: 'readwrite' });
       dirHandle = handle;
       state.meta.folderName = handle.name || '選択済みフォルダ';
       persistState();
-      await saveDirHandle(handle);
-      updateFolderUI();
-      showToast(`出力先フォルダ「${state.meta.folderName}」を登録しました`, 'ok');
-      return true;
+      dirHandlePersisted = await saveDirHandle(handle);
+      await updateFolderUI();
+      if (dirHandlePersisted && location.protocol !== 'file:') {
+        showToast(`出力先フォルダ「${state.meta.folderName}」を登録しました`, 'ok');
+      } else {
+        showToast(`「${state.meta.folderName}」を選択しました（file:// 環境では再起動時に再選択が必要です）`, 'ok');
+      }
+      return { ok: true, cancelled: false };
     } catch (e) {
-      if (e && e.name === 'AbortError') return false;
+      if (e && e.name === 'AbortError') return { ok: false, cancelled: true };
       console.error('Folder picker error:', e);
-      showToast('フォルダの選択に失敗しました（file:// の制約の場合は通常ダウンロードをご利用ください）', 'err');
-      return false;
+      showToast('フォルダの選択に失敗しました（通常ダウンロードをご利用ください）', 'err');
+      return { ok: false, cancelled: false };
     }
   }
 
   async function writeCsvToFolder(filename, csvContent, allowPrompt = true) {
+    const safeName = sanitizeFilename(filename);
     if (!dirHandle) {
-      const ok = await pickExportFolder();
-      if (!ok || !dirHandle) return false;
+      if (!allowPrompt) return { ok: false, cancelled: false, reason: 'no-handle' };
+      const picked = await pickExportFolder();
+      if (!picked.ok || !dirHandle) return { ok: false, cancelled: picked.cancelled, reason: 'pick-failed' };
     }
+    let writable = null;
     try {
       if (dirHandle.queryPermission) {
         let perm = await dirHandle.queryPermission({ mode: 'readwrite' });
         if (perm !== 'granted') {
-          if (!allowPrompt) return false;
+          if (!allowPrompt) return { ok: false, cancelled: false, reason: 'permission-needed' };
           perm = await dirHandle.requestPermission({ mode: 'readwrite' });
-          if (perm !== 'granted') return false;
+          if (perm !== 'granted') return { ok: false, cancelled: true, reason: 'permission-denied' };
         }
       }
-      const fileHandle = await dirHandle.getFileHandle(filename, { create: true });
-      const writable = await fileHandle.createWritable();
+      const fileHandle = await dirHandle.getFileHandle(safeName, { create: true });
+      writable = await fileHandle.createWritable();
       await writable.write(csvContent);
       await writable.close();
-      return true;
+      writable = null;
+      return { ok: true, cancelled: false, reason: '' };
     } catch (e) {
+      if (writable) {
+        await writable.abort().catch(() => {});
+      }
+      if (e && e.name === 'AbortError') {
+        return { ok: false, cancelled: true, reason: 'aborted' };
+      }
+      if (e && e.name === 'NotFoundError') {
+        dirHandle = null;
+        await updateFolderUI();
+        return { ok: false, cancelled: false, reason: 'not-found' };
+      }
       console.error('Write to folder failed:', e);
-      return false;
+      return { ok: false, cancelled: false, reason: e?.name || 'write-error' };
     }
   }
 
@@ -1610,17 +1772,6 @@ table.task-table {
   }
 
   /* =========================================================
-   * Datalists (Suggestions)
-   * ========================================================= */
-  function populateStaticDatalists() {
-    // Kept for backward compatibility; custom dropdown reads options directly.
-  }
-
-  function updateCategoryDatalist() {
-    // Kept for backward compatibility; custom dropdown reads state.categories directly.
-  }
-
-  /* =========================================================
    * Custom Combobox Dropdown (reliable across Chrome & WebView)
    * ========================================================= */
   let comboState = { input: null, field: '', items: [], activeIdx: -1 };
@@ -1629,7 +1780,7 @@ table.task-table {
     if (field === 'cat') {
       return state.categories
         .filter((c) => c.active)
-        .map((c) => ({ value: c.name, label: c.name, color: c.color }));
+        .map((c) => ({ value: c.name, label: c.name, color: sanitizeColor(c.color, '#3987e5') }));
     }
     if (field === 'planStart') {
       const list = [];
@@ -1654,6 +1805,17 @@ table.task-table {
     comboState = { input: null, field: '', items: [], activeIdx: -1 };
   }
 
+  function scrollMenuToItem(menu, el) {
+    if (!menu || !el) return;
+    const elTop = el.offsetTop;
+    const elBottom = elTop + el.offsetHeight;
+    if (elTop < menu.scrollTop) {
+      menu.scrollTop = elTop - 4;
+    } else if (elBottom > menu.scrollTop + menu.clientHeight) {
+      menu.scrollTop = elBottom - menu.clientHeight + 4;
+    }
+  }
+
   function positionComboMenu(input) {
     const menu = document.getElementById('comboMenu');
     const rect = input.getBoundingClientRect();
@@ -1661,7 +1823,6 @@ table.task-table {
     menu.style.minWidth = `${Math.round(minW)}px`;
     menu.style.maxWidth = '240px';
 
-    // Temporarily ensure width is computed before checking viewport overflow
     const menuH = Math.min(220, menu.scrollHeight + 8);
     const spaceBelow = window.innerHeight - rect.bottom - 8;
     const spaceAbove = rect.top - 8;
@@ -1684,6 +1845,7 @@ table.task-table {
   function openComboMenu(input) {
     const field = input.dataset.field;
     if (field !== 'cat' && field !== 'planStart' && field !== 'planDuration') return;
+    if (comboState.input === input && !document.getElementById('comboMenu').hidden) return;
     const items = getComboOptions(field);
     if (!items.length) {
       closeComboMenu();
@@ -1695,8 +1857,8 @@ table.task-table {
     const activeIdx = items.findIndex((it) => it.value === curVal);
 
     menu.innerHTML = items.map((it, idx) => `
-      <button type="button" class="combo-item ${idx === activeIdx ? 'active' : ''}" data-idx="${idx}">
-        ${it.color ? `<span class="combo-swatch" style="background:${it.color};"></span>` : ''}
+      <button type="button" class="combo-item ${idx === activeIdx ? 'active' : ''}" role="option" aria-selected="${idx === activeIdx ? 'true' : 'false'}" data-idx="${idx}">
+        ${it.color ? `<span class="combo-swatch" style="background:${escapeHtml(it.color)};"></span>` : ''}
         <span>${escapeHtml(it.label)}</span>
       </button>
     `).join('');
@@ -1705,13 +1867,12 @@ table.task-table {
     comboState = { input, field, items, activeIdx };
     positionComboMenu(input);
 
-    // Scroll active item (or 08:00 for time list) into view
     const targetIdx = activeIdx >= 0
       ? activeIdx
       : (field === 'planStart' ? items.findIndex((it) => it.value === '08:00') : -1);
     if (targetIdx >= 0) {
       const targetEl = menu.querySelector(`.combo-item[data-idx="${targetIdx}"]`);
-      if (targetEl) targetEl.scrollIntoView({ block: 'nearest' });
+      if (targetEl) scrollMenuToItem(menu, targetEl);
     }
   }
 
@@ -1726,8 +1887,10 @@ table.task-table {
   function updateComboActiveVisual() {
     const menu = document.getElementById('comboMenu');
     menu.querySelectorAll('.combo-item').forEach((el, i) => {
-      el.classList.toggle('active', i === comboState.activeIdx);
-      if (i === comboState.activeIdx) el.scrollIntoView({ block: 'nearest' });
+      const active = i === comboState.activeIdx;
+      el.classList.toggle('active', active);
+      el.setAttribute('aria-selected', active ? 'true' : 'false');
+      if (active) scrollMenuToItem(menu, el);
     });
   }
 
@@ -1772,36 +1935,36 @@ table.task-table {
         <td class="row-no">${idx + 1}</td>
         <td>
           <div class="cat-cell-wrap">
-            <span class="cat-dot" style="background:${catText ? catInfo.color : 'transparent'};"></span>
-            <input type="text" class="cell-input" data-field="cat" autocomplete="off" placeholder="分類" value="${escapeHtml(catText)}">
+            <span class="cat-dot" style="background:${catText ? escapeHtml(catInfo.color) : 'transparent'};"></span>
+            <input type="text" class="cell-input" data-field="cat" autocomplete="off" aria-label="${idx + 1}行目の分類" placeholder="分類" value="${escapeHtml(catText)}">
           </div>
         </td>
         <td>
-          <input type="text" class="cell-input" data-field="detail" placeholder="タスク詳細" value="${escapeHtml(row.detail)}">
+          <input type="text" class="cell-input" data-field="detail" aria-label="${idx + 1}行目の詳細" placeholder="タスク詳細" value="${escapeHtml(row.detail)}">
         </td>
         <td>
-          <input type="text" class="cell-input" data-field="planStart" autocomplete="off" placeholder="09:00" value="${escapeHtml(row.planStart)}" style="text-align:center;">
+          <input type="text" class="cell-input" data-field="planStart" autocomplete="off" aria-label="${idx + 1}行目の予定開始" placeholder="09:00" value="${escapeHtml(row.planStart)}" style="text-align:center;">
         </td>
         <td>
-          <input type="number" class="cell-input" data-field="planDuration" autocomplete="off" min="0" step="0.25" placeholder="1.0" value="${escapeHtml(row.planDuration)}" style="text-align:right;">
+          <input type="text" inputmode="decimal" class="cell-input" data-field="planDuration" autocomplete="off" aria-label="${idx + 1}行目の予定時間" placeholder="1.0" value="${escapeHtml(row.planDuration)}" style="text-align:right;">
         </td>
         <td>
           <div class="time-btn-cell">
             <button type="button" class="stamp-btn" data-action="stampStart" title="現在時刻を入力">開始</button>
-            <input type="text" class="cell-input" data-field="actualStart" placeholder="09:00" value="${escapeHtml(row.actualStart)}">
+            <input type="text" class="cell-input" data-field="actualStart" aria-label="${idx + 1}行目の実績開始" placeholder="09:00" value="${escapeHtml(row.actualStart)}">
           </div>
         </td>
         <td>
           <div class="time-btn-cell">
             <button type="button" class="stamp-btn" data-action="stampEnd" title="現在時刻を入力">終了</button>
-            <input type="text" class="cell-input" data-field="actualEnd" placeholder="10:00" value="${escapeHtml(row.actualEnd)}">
+            <input type="text" class="cell-input" data-field="actualEnd" aria-label="${idx + 1}行目の実績終了" placeholder="10:00" value="${escapeHtml(row.actualEnd)}">
           </div>
         </td>
         <td>
           <div class="dur-display ${aDur !== null && aDur < 0 ? 'warn' : ''}" data-role="actualDur">${formatActualDurCell(aDur)}</div>
         </td>
         <td style="text-align:center;">
-          <button type="button" class="row-del-btn" data-action="removeRow" title="${rows.length > DEFAULT_ROWS ? 'この行を削除' : 'この行をクリア'}">×</button>
+          <button type="button" class="row-del-btn" data-action="removeRow" aria-label="${idx + 1}行目を${rows.length > DEFAULT_ROWS ? '削除' : 'クリア'}" title="${rows.length > DEFAULT_ROWS ? 'この行を削除' : 'この行をクリア'}">×</button>
         </td>
       `;
       tbody.appendChild(tr);
@@ -1886,6 +2049,15 @@ table.task-table {
     markSavingAndPersist();
   }
 
+  function findRowElement(rowId) {
+    const tbody = document.getElementById('taskTbody');
+    if (!tbody) return null;
+    for (const tr of tbody.rows) {
+      if (tr.dataset.rowId === rowId) return tr;
+    }
+    return null;
+  }
+
   function handleTableChange(e) {
     const input = e.target;
     if (!(input instanceof HTMLInputElement)) return;
@@ -1895,6 +2067,21 @@ table.task-table {
       if (norm !== input.value) {
         input.value = norm;
         handleTableInput(e);
+      }
+    } else if (field === 'planDuration') {
+      const raw = input.value.trim();
+      if (!raw) return;
+      const mins = parseDurationMin(raw);
+      if (mins === null || mins <= 0) {
+        showToast('予定時間は 0 より大きく 24 以下の数値（時間）で入力してください', 'err');
+        input.value = '';
+        handleTableInput(e);
+      } else {
+        const norm = minToHoursStr(mins);
+        if (norm !== input.value) {
+          input.value = norm;
+          handleTableInput(e);
+        }
       }
     }
   }
@@ -2057,8 +2244,8 @@ table.task-table {
       const oneLineLabel = `${prefix}${ev.catName} ${timeRange}${suffix}`;
       const tip = `${ev.catName}${ev.title && ev.title !== ev.catName ? ` / ${ev.title}` : ''} (${timeRange})`;
       return `
-        <div class="tl-block ${isCompact ? 'compact' : ''} ${labelAbove ? 'label-above' : ''}" data-row-id="${ev.rowId}" data-cat-name="${escapeHtml(ev.catName)}" title="${escapeHtml(tip)}"
-          style="top:${top}px; height:${height - 1}px; left:calc(${leftPct}% + 2px); width:calc(${widthPct}% - 4px); background:${ev.color}; --block-color:${ev.color};">
+        <div class="tl-block ${isCompact ? 'compact' : ''} ${labelAbove ? 'label-above' : ''}" data-row-id="${escapeHtml(ev.rowId)}" data-cat-name="${escapeHtml(ev.catName)}" title="${escapeHtml(tip)}"
+          style="top:${top}px; height:${height - 1}px; left:calc(${leftPct}% + 2px); width:calc(${widthPct}% - 4px); background:${escapeHtml(ev.color)}; --block-color:${escapeHtml(ev.color)};">
           <div class="tl-resize-handle top" data-handle="top" title="開始時刻を変更"></div>
           <div class="tl-block-label">${escapeHtml(oneLineLabel)}</div>
           <div class="tl-resize-handle bottom" data-handle="bottom" title="終了時刻を変更"></div>
@@ -2066,8 +2253,22 @@ table.task-table {
       `;
     }).join('');
 
-    // Now line if viewing today
+    updateTimelineNowLine();
+
+    const noteEl = document.getElementById('timelineNote');
+    if (outOfRangeCount > 0) {
+      noteEl.textContent = `※ 8:00–20:00 の範囲外の予定が ${outOfRangeCount} 件あります（表で確認できます）。`;
+    } else if (rawEvents.length === 0) {
+      noteEl.textContent = '左の表で「予定開始」と「予定(h)」を入力するとここに表示されます。';
+    } else {
+      noteEl.textContent = 'ドラッグで移動、上下端で時間伸縮（Shift押下で15分単位）。クリックで表の該当行へ移動します。';
+    }
+  }
+
+  function updateTimelineNowLine() {
     const nowLine = document.getElementById('timelineNowLine');
+    if (!nowLine) return;
+    const pxPerMin = TL_SLOT_PX / 30;
     if (selectedDate === todayISO()) {
       const n = new Date();
       const curMin = n.getHours() * 60 + n.getMinutes();
@@ -2080,15 +2281,6 @@ table.task-table {
     } else {
       nowLine.hidden = true;
     }
-
-    const noteEl = document.getElementById('timelineNote');
-    if (outOfRangeCount > 0) {
-      noteEl.textContent = `※ 8:00–20:00 の範囲外の予定が ${outOfRangeCount} 件あります（表で確認できます）。`;
-    } else if (rawEvents.length === 0) {
-      noteEl.textContent = '左の表で「予定開始」と「予定(h)」を入力するとここに表示されます。';
-    } else {
-      noteEl.textContent = 'ドラッグで移動、上下端で時間伸縮。クリックで表の該当行へ移動します。';
-    }
   }
 
   let tlDragState = null;
@@ -2098,7 +2290,26 @@ table.task-table {
     return Math.round(val / step) * step;
   }
 
+  function cancelTimelineDrag() {
+    if (!tlDragState) return;
+    const ds = tlDragState;
+    tlDragState = null;
+    window.removeEventListener('pointermove', handleTimelinePointerMove);
+    window.removeEventListener('pointerup', handleTimelinePointerUp);
+    window.removeEventListener('pointercancel', handleTimelinePointerCancel);
+    window.removeEventListener('blur', cancelTimelineDrag);
+    ds.block.classList.remove('dragging');
+    try { ds.block.releasePointerCapture?.(ds.pointerId); } catch (_) {}
+    renderTimeline();
+  }
+
+  function handleTimelinePointerCancel(e) {
+    if (!tlDragState || e.pointerId !== tlDragState.pointerId) return;
+    cancelTimelineDrag();
+  }
+
   function handleTimelinePointerDown(e) {
+    if (tlDragState) return;
     if (e.button !== 0 && e.pointerType === 'mouse') return;
     const block = e.target.closest('.tl-block');
     if (!block) return;
@@ -2114,7 +2325,7 @@ table.task-table {
     const mode = handle ? (handle.dataset.handle === 'top' ? 'resize-top' : 'resize-bottom') : 'move';
 
     e.preventDefault();
-    block.setPointerCapture?.(e.pointerId);
+    try { block.setPointerCapture?.(e.pointerId); } catch (_) {}
     block.classList.add('dragging');
 
     tlDragState = {
@@ -2133,7 +2344,8 @@ table.task-table {
 
     window.addEventListener('pointermove', handleTimelinePointerMove);
     window.addEventListener('pointerup', handleTimelinePointerUp);
-    window.addEventListener('pointercancel', handleTimelinePointerUp);
+    window.addEventListener('pointercancel', handleTimelinePointerCancel);
+    window.addEventListener('blur', cancelTimelineDrag);
   }
 
   function handleTimelinePointerMove(e) {
@@ -2153,22 +2365,27 @@ table.task-table {
 
     if (ds.mode === 'move') {
       const snappedStart = snapMin(ds.origStart + rawDeltaMin, step);
-      newStart = Math.max(TL_START_MIN, Math.min(TL_END_MIN - ds.origDur, snappedStart));
+      const minStartBound = ds.origStart < TL_START_MIN ? 0 : TL_START_MIN;
+      const maxStartBound = Math.max(minStartBound, (ds.origEnd > TL_END_MIN ? 24 * 60 : TL_END_MIN) - ds.origDur);
+      newStart = Math.max(minStartBound, Math.min(maxStartBound, snappedStart));
       newEnd = newStart + ds.origDur;
     } else if (ds.mode === 'resize-top') {
       const snappedStart = snapMin(ds.origStart + rawDeltaMin, step);
-      newStart = Math.max(TL_START_MIN, Math.min(ds.origEnd - minDur, snappedStart));
+      const minStartBound = ds.origStart < TL_START_MIN ? 0 : TL_START_MIN;
+      const maxStartBound = Math.min(ds.origEnd - minDur, TL_END_MIN - minDur);
+      newStart = Math.max(minStartBound, Math.min(maxStartBound, snappedStart));
       newEnd = ds.origEnd;
     } else if (ds.mode === 'resize-bottom') {
       const snappedEnd = snapMin(ds.origEnd + rawDeltaMin, step);
-      newEnd = Math.min(TL_END_MIN, Math.max(ds.origStart + minDur, snappedEnd));
+      const minEndBound = Math.max(ds.origStart + minDur, TL_START_MIN + minDur);
+      const maxEndBound = ds.origEnd > TL_END_MIN ? 24 * 60 : TL_END_MIN;
+      newEnd = Math.min(maxEndBound, Math.max(minEndBound, snappedEnd));
       newStart = ds.origStart;
     }
 
     ds.curStart = newStart;
     ds.curEnd = newEnd;
 
-    // Live visual preview
     const visStart = Math.max(newStart, TL_START_MIN);
     const visEnd = Math.min(newEnd, TL_END_MIN);
     const top = (visStart - TL_START_MIN) * pxPerMin;
@@ -2199,7 +2416,8 @@ table.task-table {
 
     window.removeEventListener('pointermove', handleTimelinePointerMove);
     window.removeEventListener('pointerup', handleTimelinePointerUp);
-    window.removeEventListener('pointercancel', handleTimelinePointerUp);
+    window.removeEventListener('pointercancel', handleTimelinePointerCancel);
+    window.removeEventListener('blur', cancelTimelineDrag);
 
     ds.block.classList.remove('dragging');
     try { ds.block.releasePointerCapture?.(e.pointerId); } catch (_) {}
@@ -2217,8 +2435,7 @@ table.task-table {
           row.planStart = newStartStr;
           row.planDuration = newDurStr;
 
-          // Reflect immediately into left task table inputs
-          const tr = document.querySelector(`#taskTbody tr[data-row-id="${ds.rowId}"]`);
+          const tr = findRowElement(ds.rowId);
           if (tr) {
             const startInput = tr.querySelector('input[data-field="planStart"]');
             const durInput = tr.querySelector('input[data-field="planDuration"]');
@@ -2244,7 +2461,7 @@ table.task-table {
     const block = e.target.closest('.tl-block');
     if (!block) return;
     const rowId = block.dataset.rowId;
-    const tr = document.querySelector(`#taskTbody tr[data-row-id="${rowId}"]`);
+    const tr = findRowElement(rowId);
     if (!tr) return;
     tr.scrollIntoView({ behavior: 'smooth', block: 'center' });
     tr.classList.remove('flash');
@@ -2321,7 +2538,7 @@ table.task-table {
     // Legend
     const legendEl = document.getElementById('chartLegend');
     const legendParts = orderedCats.map((c) =>
-      `<span class="legend-item"><span class="legend-swatch" style="background:${c.color};"></span>${escapeHtml(c.name)}</span>`
+      `<span class="legend-item"><span class="legend-swatch" style="background:${escapeHtml(c.color)};"></span>${escapeHtml(c.name)}</span>`
     );
     legendParts.push(`<span class="legend-item"><span class="legend-line" style="background:var(--plan-line);"></span>予定合計</span>`);
     legendEl.innerHTML = legendParts.join('');
@@ -2342,7 +2559,8 @@ table.task-table {
       1,
       ...days.map((d) => Math.max(d.actualTotalMin, d.planMin) / 60)
     );
-    const stepH = maxHoursRaw <= 4 ? 1 : maxHoursRaw <= 10 ? 2 : 4;
+    const rawStep = maxHoursRaw / 5;
+    const stepH = rawStep <= 1 ? 1 : rawStep <= 2 ? 2 : rawStep <= 4 ? 4 : Math.ceil(rawStep / 5) * 5;
     const maxH = Math.max(stepH * 2, Math.ceil(maxHoursRaw / stepH) * stepH);
 
     const xCenter = (i) => padL + (plotW / 7) * (i + 0.5);
@@ -2372,7 +2590,7 @@ table.task-table {
         const yTop = yPos(accH + hrs);
         const yBot = yPos(accH);
         const bh = Math.max(1, yBot - yTop);
-        out.push(`<rect x="${x}" y="${yTop}" width="${barW}" height="${bh}" fill="${cat.color}" rx="2"><title>${escapeHtml(cat.name)}: ${(hrs).toFixed(2)}h</title></rect>`);
+        out.push(`<rect x="${x}" y="${yTop}" width="${barW}" height="${bh}" fill="${escapeHtml(cat.color)}" rx="2"><title>${escapeHtml(cat.name)}: ${(hrs).toFixed(2)}h</title></rect>`);
         accH += hrs;
       });
 
@@ -2404,12 +2622,15 @@ table.task-table {
     svg._weeklyData = { days, orderedCats };
   }
 
+  let lastTooltipDayIdx = -1;
+
   function handleChartPointer(e) {
     const svg = document.getElementById('weeklyChart');
     const tooltip = document.getElementById('chartTooltip');
     const hit = e.target.closest('.chart-hit');
     if (!hit || !svg._weeklyData) {
       tooltip.hidden = true;
+      lastTooltipDayIdx = -1;
       return;
     }
     const idx = Number(hit.dataset.dayIdx);
@@ -2417,41 +2638,46 @@ table.task-table {
     const d = days[idx];
     if (!d) return;
 
-    const lines = [`<div class="chart-tooltip-date">${escapeHtml(d.full)}</div>`];
-    let hasCat = false;
-    orderedCats.forEach((c) => {
-      const min = d.byCat.get(c.key) || 0;
-      if (min <= 0) return;
-      hasCat = true;
+    if (idx !== lastTooltipDayIdx || tooltip.hidden) {
+      lastTooltipDayIdx = idx;
+      const lines = [`<div class="chart-tooltip-date">${escapeHtml(d.full)}</div>`];
+      let hasCat = false;
+      orderedCats.forEach((c) => {
+        const min = d.byCat.get(c.key) || 0;
+        if (min <= 0) return;
+        hasCat = true;
+        lines.push(`
+          <div class="chart-tooltip-row">
+            <span class="chart-tooltip-label"><span class="legend-swatch" style="background:${escapeHtml(c.color)};"></span>${escapeHtml(c.name)}</span>
+            <span>${(min / 60).toFixed(2)}h</span>
+          </div>
+        `);
+      });
+      if (!hasCat) {
+        lines.push(`<div class="chart-tooltip-row"><span class="muted">実績なし</span><span>0.00h</span></div>`);
+      }
       lines.push(`
+        <div class="chart-tooltip-row chart-tooltip-total">
+          <span>実績合計</span>
+          <span>${(d.actualTotalMin / 60).toFixed(2)}h</span>
+        </div>
         <div class="chart-tooltip-row">
-          <span class="chart-tooltip-label"><span class="legend-swatch" style="background:${c.color};"></span>${escapeHtml(c.name)}</span>
-          <span>${(min / 60).toFixed(2)}h</span>
+          <span class="chart-tooltip-label"><span class="legend-swatch" style="background:var(--plan-line);border-radius:50%;"></span>予定合計</span>
+          <span>${(d.planMin / 60).toFixed(2)}h</span>
         </div>
       `);
-    });
-    if (!hasCat) {
-      lines.push(`<div class="chart-tooltip-row"><span class="muted">実績なし</span><span>0.00h</span></div>`);
+      tooltip.innerHTML = lines.join('');
+      tooltip.hidden = false;
     }
-    lines.push(`
-      <div class="chart-tooltip-row chart-tooltip-total">
-        <span>実績合計</span>
-        <span>${(d.actualTotalMin / 60).toFixed(2)}h</span>
-      </div>
-      <div class="chart-tooltip-row">
-        <span class="chart-tooltip-label"><span class="legend-swatch" style="background:var(--plan-line);border-radius:50%;"></span>予定合計</span>
-        <span>${(d.planMin / 60).toFixed(2)}h</span>
-      </div>
-    `);
-    tooltip.innerHTML = lines.join('');
-    tooltip.hidden = false;
 
     const wrapRect = document.getElementById('chartWrap').getBoundingClientRect();
+    const tipW = tooltip.offsetWidth || 190;
+    const tipH = tooltip.offsetHeight || 110;
     let left = e.clientX - wrapRect.left + 14;
     let top = e.clientY - wrapRect.top - 14;
-    if (left + 210 > wrapRect.width) left = Math.max(4, e.clientX - wrapRect.left - 210);
+    if (left + tipW > wrapRect.width - 4) left = Math.max(4, e.clientX - wrapRect.left - tipW - 10);
     if (top < 0) top = 6;
-    if (top + tooltip.offsetHeight > wrapRect.height) top = Math.max(4, wrapRect.height - tooltip.offsetHeight - 4);
+    if (top + tipH > wrapRect.height - 4) top = Math.max(4, wrapRect.height - tipH - 4);
     tooltip.style.left = `${left}px`;
     tooltip.style.top = `${top}px`;
   }
@@ -2461,6 +2687,12 @@ table.task-table {
    * ========================================================= */
   function csvField(v) {
     return `"${String(v ?? '').replace(/"/g, '""')}"`;
+  }
+
+  function csvTextField(v) {
+    const cleaned = String(v ?? '').replace(/\r?\n/g, ' ');
+    const safe = /^[=+\-@\t\r]/.test(cleaned) ? `'${cleaned}` : cleaned;
+    return csvField(safe);
   }
 
   function buildCsvForRange(startISO, endISO) {
@@ -2481,80 +2713,139 @@ table.task-table {
         const pdMin = parseDurationMin(r.planDuration);
         const pdStr = pdMin === null ? '' : minToHoursStr(pdMin);
         const ad = calcActualDuration(r);
-        const adStr = ad === null ? '' : minToHoursStr(ad);
+        const adStr = (ad === null || ad < 0) ? '' : minToHoursStr(ad);
         lines.push([
-          cur,
-          disp.weekday,
-          catLabel,
-          r.detail || '',
-          r.planStart || '',
-          pdStr,
-          r.actualStart || '',
-          r.actualEnd || '',
-          adStr,
-        ].map(csvField).join(','));
+          csvField(cur),
+          csvField(disp.weekday),
+          csvTextField(catLabel),
+          csvTextField(r.detail || ''),
+          csvField(r.planStart || ''),
+          csvField(pdStr),
+          csvField(r.actualStart || ''),
+          csvField(r.actualEnd || ''),
+          csvField(adStr),
+        ].join(','));
         rowCount++;
       });
       cur = addDaysISO(cur, 1);
     }
 
     const bom = '\uFEFF';
-    return { content: bom + lines.join('\r\n') + '\r\n', rowCount };
+    return { content: bom + lines.join('\r\n') + '\r\n', rowCount, truncated: cur <= endISO };
   }
 
-  function getLastCompletedWeekRange() {
+  function collectPendingWeeklyExports() {
     const thisMon = getMondayISO(todayISO());
-    const lastSun = addDaysISO(thisMon, -1);
-    const lastMon = addDaysISO(lastSun, -6);
-    return { start: lastMon, end: lastSun };
+    const lastCompletedSun = addDaysISO(thisMon, -1);
+
+    const recordedDates = Object.keys(state.records)
+      .filter((d) => isValidISODate(d) && d <= lastCompletedSun && Array.isArray(state.records[d]) && state.records[d].some((r) => !isRowEmpty(r)))
+      .sort();
+    if (!recordedDates.length) return [];
+
+    let firstMon = getMondayISO(recordedDates[0]);
+    if (isValidISODate(state.meta.lastExportedWeekEnd)) {
+      const nextMonAfterLast = addDaysISO(state.meta.lastExportedWeekEnd, 1);
+      if (nextMonAfterLast > firstMon) firstMon = nextMonAfterLast;
+    }
+
+    const weeks = [];
+    let mon = firstMon;
+    let guard = 0;
+    while (mon <= lastCompletedSun && guard < 104) {
+      guard++;
+      const sun = addDaysISO(mon, 6);
+      if (sun > lastCompletedSun) break;
+      const { content, rowCount } = buildCsvForRange(mon, sun);
+      if (rowCount > 0) {
+        weeks.push({
+          start: mon,
+          end: sun,
+          filename: sanitizeFilename(`Dashboard_${mon}_${sun}.csv`),
+          content,
+          rowCount,
+        });
+      }
+      mon = addDaysISO(mon, 7);
+    }
+    return weeks;
   }
 
   async function checkWeeklyAutoExport() {
-    const { start, end } = getLastCompletedWeekRange();
-    if (state.meta.lastExportedWeekEnd && state.meta.lastExportedWeekEnd >= end) return;
-
-    const { content, rowCount } = buildCsvForRange(start, end);
-    if (rowCount === 0) return;
-
-    const filename = `Dashboard_${start}_${end}.csv`;
-    pendingWeekly = { start, end, filename, content };
-
-    // Try silent save if directory handle already has granted permission
-    if (dirHandle) {
-      const ok = await writeCsvToFolder(filename, content, false);
-      if (ok) {
-        state.meta.lastExportedWeekEnd = end;
-        state.meta.lastWeeklyExportAt = new Date().toLocaleString('ja-JP');
-        persistState();
-        pendingWeekly = null;
-        showToast(`先週分（${start}〜${end}）を自動出力しました：${filename}`, 'ok');
-        return;
-      }
+    const weeks = collectPendingWeeklyExports();
+    if (!weeks.length) {
+      pendingWeeklyList = [];
+      document.getElementById('weeklyNotice').hidden = true;
+      return;
     }
 
-    // Show notice banner for 1-click export
-    document.getElementById('weeklyNoticeText').textContent =
-      `先週分（${start}〜${end} / ${rowCount}件）の週次CSVが未出力です（${filename}）。`;
+    if (dirHandle) {
+      const remaining = [];
+      let exportedCount = 0;
+      for (const w of weeks) {
+        const res = await writeCsvToFolder(w.filename, w.content, false);
+        if (res.ok) {
+          exportedCount++;
+          state.meta.lastExportedWeekEnd = w.end;
+          state.meta.lastWeeklyExportAt = formatNowFixed();
+        } else {
+          remaining.push(w);
+        }
+      }
+      if (exportedCount > 0) {
+        persistState();
+        await updateFolderUI();
+      }
+      if (!remaining.length) {
+        pendingWeeklyList = [];
+        document.getElementById('weeklyNotice').hidden = true;
+        showToast(`未出力の週次CSV（${exportedCount}週分）を自動出力しました`, 'ok');
+        return;
+      }
+      pendingWeeklyList = remaining;
+    } else {
+      pendingWeeklyList = weeks;
+    }
+
+    const totalRows = pendingWeeklyList.reduce((s, w) => s + w.rowCount, 0);
+    const label = pendingWeeklyList.length === 1
+      ? `先週分（${pendingWeeklyList[0].start}〜${pendingWeeklyList[0].end} / ${totalRows}件）の週次CSVが未出力です（${pendingWeeklyList[0].filename}）。`
+      : `未出力の週次CSVが ${pendingWeeklyList.length} 週分（計${totalRows}件：${pendingWeeklyList[0].start}〜${pendingWeeklyList[pendingWeeklyList.length - 1].end}）あります。`;
+    document.getElementById('weeklyNoticeText').textContent = label;
     document.getElementById('weeklyNotice').hidden = false;
   }
 
-  function updateFolderUI() {
-    const label = state.meta.folderName
-      ? `${state.meta.folderName}${dirHandle ? '（接続済み）' : '（要再選択）'}`
-      : '未設定';
+  async function updateFolderUI() {
+    let statusSuffix = '';
+    if (dirHandle) {
+      let perm = 'granted';
+      if (dirHandle.queryPermission) {
+        try { perm = await dirHandle.queryPermission({ mode: 'readwrite' }); } catch (_) { perm = 'prompt'; }
+      }
+      statusSuffix = perm === 'granted'
+        ? (location.protocol === 'file:' ? '（接続済み・セッション限り）' : '（接続済み）')
+        : '（要再許可）';
+    } else if (state.meta.folderName) {
+      statusSuffix = '（要再選択）';
+    }
+    const label = state.meta.folderName ? `${state.meta.folderName}${statusSuffix}` : '未設定';
     document.getElementById('folderStatusText').textContent = label;
     document.getElementById('clearFolderBtn').disabled = !state.meta.folderName && !dirHandle;
 
     const box = document.getElementById('weeklyStatusBox');
-    const lastWeek = state.meta.lastExportedWeekEnd
+    const lastWeek = isValidISODate(state.meta.lastExportedWeekEnd)
       ? `${addDaysISO(state.meta.lastExportedWeekEnd, -6)} 〜 ${state.meta.lastExportedWeekEnd}`
       : 'まだ出力されていません';
     const lastAt = state.meta.lastWeeklyExportAt || '—';
+    const fileNote = location.protocol === 'file:'
+      ? '<br><span class="muted">※ file:// で直接開いているため、ブラウザ再起動後はフォルダの再選択が必要です。</span>'
+      : '';
     box.innerHTML =
       `出力先フォルダ：<strong>${escapeHtml(label)}</strong><br>` +
       `最終出力済みの週（月〜日）：<strong>${escapeHtml(lastWeek)}</strong><br>` +
       `最終自動出力日時：<strong>${escapeHtml(lastAt)}</strong><br>` +
-      `<span class="muted">起動時に、完了済みの先週分が未出力であれば自動で保存を試みます（ファイル名：<code>Dashboard_yyyy-MM-dd_yyyy-MM-dd.csv</code>）。</span>`;
+      `<span class="muted">起動時に未出力の完了済み週（月〜日）があれば自動保存を試みます（ファイル名：<code>Dashboard_yyyy-MM-dd_yyyy-MM-dd.csv</code>）。</span>` +
+      fileNote;
   }
 
   /* =========================================================
@@ -2563,8 +2854,8 @@ table.task-table {
   function renderCategoryList() {
     const listEl = document.getElementById('catList');
     listEl.innerHTML = state.categories.map((cat, idx) => `
-      <div class="cat-item ${cat.active ? '' : 'inactive'}" data-cat-id="${cat.id}">
-        <input type="color" class="color-picker" data-cat-action="color" value="${cat.color}" title="色を変更">
+      <div class="cat-item ${cat.active ? '' : 'inactive'}" data-cat-id="${escapeHtml(cat.id)}">
+        <input type="color" class="color-picker" data-cat-action="color" value="${escapeHtml(sanitizeColor(cat.color, '#3987e5'))}" title="色を変更">
         <input type="text" class="text-input" data-cat-action="name" value="${escapeHtml(cat.name)}" maxlength="30">
         <button type="button" class="btn icon" data-cat-action="up" ${idx === 0 ? 'disabled' : ''} title="上へ">↑</button>
         <button type="button" class="btn icon" data-cat-action="down" ${idx === state.categories.length - 1 ? 'disabled' : ''} title="下へ">↓</button>
@@ -2613,7 +2904,6 @@ table.task-table {
       return;
     }
 
-    updateCategoryDatalist();
     renderTaskTable();
     renderTimeline();
     renderWeeklyChart();
@@ -2632,15 +2922,30 @@ table.task-table {
       showToast('同じ名前の分類が既に存在します', 'err');
       return;
     }
-    state.categories.push({
+    const newCat = {
       id: uid('cat'),
       name,
-      color: colorEl.value,
+      color: sanitizeColor(colorEl.value, '#3987e5'),
       active: true,
+    };
+    state.categories.push(newCat);
+
+    Object.keys(state.records).forEach((dateKey) => {
+      const rows = state.records[dateKey];
+      if (!Array.isArray(rows)) return;
+      rows.forEach((r) => {
+        if (!r.categoryId && (r.categoryName || '').trim() === name) {
+          r.categoryId = newCat.id;
+          r.categoryName = '';
+        }
+      });
     });
+
     nameEl.value = '';
-    updateCategoryDatalist();
     renderCategoryList();
+    renderTaskTable();
+    renderTimeline();
+    renderWeeklyChart();
     markSavingAndPersist();
     showToast(`分類「${name}」を追加しました`, 'ok');
   }
@@ -2649,7 +2954,7 @@ table.task-table {
    * Navigation & Refresh
    * ========================================================= */
   function setSelectedDate(iso) {
-    if (!iso || !/^\d{4}-\d{2}-\d{2}$/.test(iso)) return;
+    if (!isValidISODate(iso)) return;
     selectedDate = iso;
     renderDateNav();
     renderTaskTable();
@@ -2657,7 +2962,11 @@ table.task-table {
     renderWeeklyChart();
   }
 
+  let modalTriggerEl = null;
+
   function openModal(id) {
+    modalTriggerEl = document.activeElement instanceof HTMLElement ? document.activeElement : null;
+    closeComboMenu();
     if (id === 'settingsModal') {
       renderCategoryList();
       updateFolderUI();
@@ -2666,11 +2975,18 @@ table.task-table {
       document.getElementById('csvEnd').value = selectedDate;
       updateFolderUI();
     }
-    document.getElementById(id).hidden = false;
+    const modal = document.getElementById(id);
+    modal.hidden = false;
+    const focusable = modal.querySelector('button, input, select, textarea');
+    if (focusable) focusable.focus();
   }
 
   function closeModal(id) {
     document.getElementById(id).hidden = true;
+    if (modalTriggerEl && document.contains(modalTriggerEl)) {
+      modalTriggerEl.focus();
+      modalTriggerEl = null;
+    }
   }
 
   /* =========================================================
@@ -2686,7 +3002,11 @@ table.task-table {
     document.getElementById('prevDayBtn').addEventListener('click', () => setSelectedDate(addDaysISO(selectedDate, -1)));
     document.getElementById('nextDayBtn').addEventListener('click', () => setSelectedDate(addDaysISO(selectedDate, 1)));
     document.getElementById('datePicker').addEventListener('change', (e) => {
-      if (e.target.value) setSelectedDate(e.target.value);
+      if (isValidISODate(e.target.value)) {
+        setSelectedDate(e.target.value);
+      } else {
+        e.target.value = selectedDate;
+      }
     });
 
     // Task table
@@ -2701,6 +3021,12 @@ table.task-table {
       if (input instanceof HTMLInputElement && (input.dataset.field === 'cat' || input.dataset.field === 'planStart' || input.dataset.field === 'planDuration')) {
         openComboMenu(input);
       }
+    });
+    tbody.addEventListener('focusout', (e) => {
+      if (!comboState.input || e.target !== comboState.input) return;
+      const next = e.relatedTarget;
+      if (next && next instanceof HTMLElement && next.closest('#comboMenu')) return;
+      closeComboMenu();
     });
     tbody.addEventListener('click', (e) => {
       const input = e.target;
@@ -2721,14 +3047,17 @@ table.task-table {
       } else if (e.key === 'Enter' && comboState.activeIdx >= 0) {
         e.preventDefault();
         selectComboItem(comboState.activeIdx);
-      } else if (e.key === 'Escape') {
+      } else if (e.key === 'Escape' || e.key === 'Tab') {
         closeComboMenu();
       }
     });
-    document.getElementById('comboMenu').addEventListener('pointerdown', (e) => {
+    const comboMenuEl = document.getElementById('comboMenu');
+    comboMenuEl.addEventListener('pointerdown', (e) => {
+      if (e.pointerType === 'mouse') e.preventDefault();
+    });
+    comboMenuEl.addEventListener('click', (e) => {
       const item = e.target.closest('.combo-item');
       if (!item) return;
-      e.preventDefault();
       selectComboItem(Number(item.dataset.idx));
     });
     document.addEventListener('pointerdown', (e) => {
@@ -2743,9 +3072,12 @@ table.task-table {
     window.addEventListener('resize', closeComboMenu);
     document.getElementById('addRowBtn').addEventListener('click', () => {
       const rows = ensureRowsForDate(selectedDate);
-      rows.push(createEmptyRow());
+      const newRow = createEmptyRow();
+      rows.push(newRow);
       markSavingAndPersist();
       renderTaskTable();
+      const tr = findRowElement(newRow.id);
+      tr?.querySelector('input[data-field="cat"]')?.focus();
     });
 
     // Timeline
@@ -2753,22 +3085,35 @@ table.task-table {
     tlEventsEl.addEventListener('pointerdown', handleTimelinePointerDown);
     tlEventsEl.addEventListener('click', handleTimelineClick);
 
-    // Chart hover/click
+    // Chart hover/tap
     const chartSvg = document.getElementById('weeklyChart');
     chartSvg.addEventListener('pointermove', handleChartPointer);
+    chartSvg.addEventListener('pointerdown', handleChartPointer);
     chartSvg.addEventListener('pointerleave', () => {
       document.getElementById('chartTooltip').hidden = true;
+      lastTooltipDayIdx = -1;
     });
-    window.addEventListener('resize', () => renderWeeklyChart());
+    let resizeRaf = 0;
+    window.addEventListener('resize', () => {
+      if (resizeRaf) cancelAnimationFrame(resizeRaf);
+      resizeRaf = requestAnimationFrame(() => {
+        resizeRaf = 0;
+        renderWeeklyChart();
+      });
+    });
 
-    // Modals close
+    // Modals close (button, backdrop, Escape)
     document.querySelectorAll('[data-close]').forEach((btn) => {
       btn.addEventListener('click', () => closeModal(btn.dataset.close));
     });
     document.querySelectorAll('.modal-backdrop').forEach((bd) => {
       bd.addEventListener('click', (e) => {
-        if (e.target === bd) bd.hidden = true;
+        if (e.target === bd) closeModal(bd.id);
       });
+    });
+    document.addEventListener('keydown', (e) => {
+      if (e.key !== 'Escape') return;
+      document.querySelectorAll('.modal-backdrop:not([hidden])').forEach((bd) => closeModal(bd.id));
     });
 
     // Settings
@@ -2794,8 +3139,10 @@ table.task-table {
 
     // Backup export/import
     document.getElementById('backupExportBtn').addEventListener('click', () => {
-      const filename = `Dashboard_backup_${nowTimestampFile()}.json`;
-      downloadBlob(filename, JSON.stringify(state, null, 2), 'application/json;charset=utf-8;');
+      state.meta.lastBackupAt = formatNowFixed();
+      persistState();
+      const filename = sanitizeFilename(`Dashboard_backup_${nowTimestampFile()}.json`);
+      downloadBlob(filename, JSON.stringify(buildSerializableState(), null, 2), 'application/json;charset=utf-8;');
       showToast(`バックアップを保存しました：${filename}`, 'ok');
     });
     document.getElementById('backupImportInput').addEventListener('change', async (e) => {
@@ -2804,137 +3151,197 @@ table.task-table {
       try {
         const text = await file.text();
         const imported = JSON.parse(text);
-        if (!imported || typeof imported !== 'object' || !imported.records || !imported.categories) {
+        if (!imported || typeof imported !== 'object' || Array.isArray(imported) || !imported.records || !Array.isArray(imported.categories)) {
           throw new Error('Invalid format');
         }
         if (!confirm('現在のデータをバックアップファイルの内容で上書きします。よろしいですか？')) {
           e.target.value = '';
           return;
         }
-        state = {
-          version: 2,
-          theme: imported.theme === 'light' ? 'light' : 'dark',
-          categories: imported.categories,
-          records: imported.records,
-          meta: imported.meta || { lastExportedWeekEnd: '', lastWeeklyExportAt: '', folderName: '' },
-        };
+        try {
+          localStorage.setItem(`${STORAGE_KEY}_pre_restore`, JSON.stringify(buildSerializableState()));
+        } catch (_) {}
+
+        state = normalizeAndMigrateState(imported);
         persistState();
         applyTheme(state.theme);
-        updateCategoryDatalist();
         renderTaskTable();
         renderTimeline();
         renderWeeklyChart();
         renderCategoryList();
-        updateFolderUI();
+        await updateFolderUI();
         showToast('バックアップから復元しました', 'ok');
       } catch (err) {
         console.error(err);
-        showToast('JSONファイルの読み込みに失敗しました', 'err');
+        showToast('JSONファイルの読み込みに失敗しました（形式を確認してください）', 'err');
       } finally {
         e.target.value = '';
       }
     });
 
     // CSV modal actions
+    function validateCsvRange(s, eDate) {
+      if (!isValidISODate(s) || !isValidISODate(eDate) || s > eDate) {
+        showToast('開始日と終了日を正しく指定してください', 'err');
+        return false;
+      }
+      const diffDays = Math.round((parseDateISO(eDate) - parseDateISO(s)) / 86400000);
+      if (diffDays > 3660) {
+        showToast('出力期間は10年以内で指定してください', 'err');
+        return false;
+      }
+      return true;
+    }
+
+    function formatFolderError(reason) {
+      if (reason === 'not-found') return '登録先フォルダが見つかりません。フォルダを再選択してください。';
+      if (reason === 'NoModificationAllowedError' || reason === 'InvalidModificationError') {
+        return '書き込みに失敗しました。Excel等でファイルを開いているか、OneDrive同期中の可能性があります。';
+      }
+      return 'フォルダへの保存に失敗しました。ファイルを閉じているか確認するか、ダウンロード保存をご利用ください。';
+    }
+
     document.getElementById('csvDownloadBtn').addEventListener('click', () => {
       const s = document.getElementById('csvStart').value;
       const eDate = document.getElementById('csvEnd').value;
-      if (!s || !eDate || s > eDate) {
-        showToast('開始日と終了日を正しく指定してください', 'err');
-        return;
-      }
+      if (!validateCsvRange(s, eDate)) return;
       const { content, rowCount } = buildCsvForRange(s, eDate);
-      const filename = `Dashboard_手動_${s}_${eDate}_出力${nowTimestampFile()}.csv`;
+      const filename = sanitizeFilename(`Dashboard_手動_${s}_${eDate}_出力${nowTimestampFile()}.csv`);
       downloadBlob(filename, content);
       showToast(`CSVをダウンロードしました（${rowCount}件）`, 'ok');
     });
     document.getElementById('csvSaveFolderBtn').addEventListener('click', async () => {
       const s = document.getElementById('csvStart').value;
       const eDate = document.getElementById('csvEnd').value;
-      if (!s || !eDate || s > eDate) {
-        showToast('開始日と終了日を正しく指定してください', 'err');
-        return;
-      }
+      if (!validateCsvRange(s, eDate)) return;
       const { content, rowCount } = buildCsvForRange(s, eDate);
-      const filename = `Dashboard_手動_${s}_${eDate}_出力${nowTimestampFile()}.csv`;
-      const ok = await writeCsvToFolder(filename, content, true);
-      if (ok) {
+      const filename = sanitizeFilename(`Dashboard_手動_${s}_${eDate}_出力${nowTimestampFile()}.csv`);
+      const res = await writeCsvToFolder(filename, content, true);
+      if (res.ok) {
         showToast(`フォルダへ保存しました：${filename}（${rowCount}件）`, 'ok');
-      } else {
-        showToast('フォルダ保存ができなかったため通常ダウンロードします');
-        downloadBlob(filename, content);
+      } else if (!res.cancelled) {
+        showToast(formatFolderError(res.reason), 'err');
       }
     });
 
     // Weekly notice actions
     document.getElementById('weeklySaveFolderBtn').addEventListener('click', async () => {
-      if (!pendingWeekly) return;
-      const ok = await writeCsvToFolder(pendingWeekly.filename, pendingWeekly.content, true);
-      if (ok) {
-        state.meta.lastExportedWeekEnd = pendingWeekly.end;
-        state.meta.lastWeeklyExportAt = new Date().toLocaleString('ja-JP');
+      if (!pendingWeeklyList.length) return;
+      const remaining = [];
+      let savedCount = 0;
+      let lastErr = '';
+      for (const w of pendingWeeklyList) {
+        const res = await writeCsvToFolder(w.filename, w.content, true);
+        if (res.ok) {
+          savedCount++;
+          state.meta.lastExportedWeekEnd = w.end;
+          state.meta.lastWeeklyExportAt = formatNowFixed();
+        } else {
+          remaining.push(w);
+          if (res.cancelled) break;
+          lastErr = res.reason;
+        }
+      }
+      if (savedCount > 0) {
         persistState();
-        showToast(`先週分をフォルダへ保存しました：${pendingWeekly.filename}`, 'ok');
-        pendingWeekly = null;
+        await updateFolderUI();
+      }
+      pendingWeeklyList = remaining;
+      if (!remaining.length) {
         document.getElementById('weeklyNotice').hidden = true;
-      } else {
-        showToast('フォルダ保存ができなかったため、通常ダウンロードをお試しください', 'err');
+        showToast(`週次CSV（${savedCount}週分）をフォルダへ保存しました`, 'ok');
+      } else if (lastErr) {
+        showToast(formatFolderError(lastErr), 'err');
       }
     });
-    document.getElementById('weeklyDownloadBtn').addEventListener('click', () => {
-      if (!pendingWeekly) return;
-      downloadBlob(pendingWeekly.filename, pendingWeekly.content);
-      state.meta.lastExportedWeekEnd = pendingWeekly.end;
-      state.meta.lastWeeklyExportAt = new Date().toLocaleString('ja-JP');
+    document.getElementById('weeklyDownloadBtn').addEventListener('click', async () => {
+      if (!pendingWeeklyList.length) return;
+      for (const w of pendingWeeklyList) {
+        downloadBlob(w.filename, w.content);
+        state.meta.lastExportedWeekEnd = w.end;
+        state.meta.lastWeeklyExportAt = formatNowFixed();
+      }
+      const count = pendingWeeklyList.length;
+      pendingWeeklyList = [];
       persistState();
-      showToast(`先週分をダウンロードしました：${pendingWeekly.filename}`, 'ok');
-      pendingWeekly = null;
+      await updateFolderUI();
       document.getElementById('weeklyNotice').hidden = true;
+      showToast(`週次CSV（${count}週分）をダウンロードしました`, 'ok');
     });
     document.getElementById('weeklyDismissBtn').addEventListener('click', () => {
       document.getElementById('weeklyNotice').hidden = true;
     });
 
-    // Detect date rollover (midnight or sleep/tab wake) and refresh now-line
+    // Flush pending debounced save on tab close / hide
+    window.addEventListener('pagehide', flushPendingSave);
+    window.addEventListener('beforeunload', flushPendingSave);
+
+    // Multi-tab sync via storage event
+    window.addEventListener('storage', (e) => {
+      if (e.key !== STORAGE_KEY || !e.newValue) return;
+      try {
+        const synced = normalizeAndMigrateState(JSON.parse(e.newValue));
+        state = synced;
+        applyTheme(state.theme);
+        renderTaskTable();
+        renderTimeline();
+        renderWeeklyChart();
+        showToast('別タブでの更新を反映しました', 'ok');
+      } catch (_) {}
+    });
+
+    // Detect date rollover (midnight or sleep/tab wake) and refresh now-line without breaking drag
     function checkDateRollover() {
       const currentToday = todayISO();
       if (currentToday !== lastKnownToday) {
         const wasViewingToday = (selectedDate === lastKnownToday);
         lastKnownToday = currentToday;
-        if (wasViewingToday) {
+        const activeTag = document.activeElement?.tagName;
+        const isEditingInput = activeTag === 'INPUT' || activeTag === 'TEXTAREA';
+        if (wasViewingToday && !isEditingInput && !tlDragState) {
           setSelectedDate(currentToday);
           showToast(`日付が変わりました（${formatDisplayDate(currentToday).text} の予定・記録を表示しています）`, 'ok');
         } else {
           renderDateNav();
-          renderTimeline();
+          updateTimelineNowLine();
+          if (wasViewingToday) {
+            showToast(`日付が変わりました。入力後に「今日」ボタンで ${formatDisplayDate(currentToday).text} へ切り替えられます`, 'ok');
+          }
         }
         checkWeeklyAutoExport();
       } else if (selectedDate === currentToday) {
-        renderTimeline();
+        updateTimelineNowLine();
       }
     }
 
     setInterval(checkDateRollover, 60 * 1000);
     document.addEventListener('visibilitychange', () => {
-      if (!document.hidden) checkDateRollover();
+      if (document.hidden) {
+        flushPendingSave();
+      } else {
+        checkDateRollover();
+      }
     });
+    window.addEventListener('focus', checkDateRollover);
+    document.addEventListener('resume', checkDateRollover);
   }
 
   async function init() {
     applyTheme(state.theme);
-    populateStaticDatalists();
-    updateCategoryDatalist();
     buildTimelineGridOnce();
     bindEvents();
     setSelectedDate(selectedDate);
-    document.getElementById('saveStatus').textContent = `準備完了`;
+    document.getElementById('saveStatus').textContent = '準備完了';
 
-    // Try restoring persisted File System Access handle
+    if (corruptBackupKey) {
+      showToast(`保存データの読み込みに失敗したため初期状態で起動しました（元データは ${corruptBackupKey} に退避済み）`, 'err');
+    }
+
     dirHandle = await loadDirHandle();
     if (dirHandle && !state.meta.folderName) {
       state.meta.folderName = dirHandle.name || '選択済みフォルダ';
     }
-    updateFolderUI();
+    await updateFolderUI();
     await checkWeeklyAutoExport();
   }
 
